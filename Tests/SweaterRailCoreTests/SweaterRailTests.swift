@@ -189,3 +189,25 @@ struct ExitAndMarqueeTests {
         #expect(Marquee.copiesNeeded(viewport: 100, itemWidth: 0) == 1)
     }
 }
+
+@Suite("Rail selection")
+struct RailSelectionTests {
+    @Test func aShortPressSelectsTheHoveredGarment() {
+        #expect(RailSelection.tapSlop == 8)
+        #expect(RailSelection.index(moved: 0, hovered: 2, count: 5) == 2)
+        #expect(RailSelection.index(moved: 7.999, hovered: 0, count: 5) == 0)
+        #expect(RailSelection.index(moved: 4, hovered: 4, count: 5) == 4)
+    }
+
+    @Test func aScrubOrABadIndexSelectsNothing() {
+        #expect(RailSelection.index(moved: 8, hovered: 2, count: 5) == nil)
+        #expect(RailSelection.index(moved: 40, hovered: 2, count: 5) == nil)
+        #expect(RailSelection.index(moved: -0.1, hovered: 2, count: 5) == nil)
+        #expect(RailSelection.index(moved: .nan, hovered: 2, count: 5) == nil)
+        #expect(RailSelection.index(moved: .infinity, hovered: 1, count: 5) == nil)
+        #expect(RailSelection.index(moved: 0, hovered: nil, count: 5) == nil)
+        #expect(RailSelection.index(moved: 0, hovered: -1, count: 5) == nil)
+        #expect(RailSelection.index(moved: 0, hovered: 5, count: 5) == nil)
+        #expect(RailSelection.index(moved: 0, hovered: 0, count: 0) == nil)
+    }
+}

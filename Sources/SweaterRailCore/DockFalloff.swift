@@ -88,3 +88,16 @@ public struct RailLayout: Equatable, Sendable {
         return best
     }
 }
+
+/// Which garment a pointer-up selects. The view calls `onSelect` with this index.
+public enum RailSelection {
+    /// A drag longer than this (points) is a scrub along the rail, not a tap.
+    public static let tapSlop = 8.0
+
+    /// The garment index to open, or nil when the pointer moved too far or `hovered` is out of range.
+    public static func index(moved: Double, hovered: Int?, count: Int) -> Int? {
+        guard moved.isFinite, moved >= 0, moved < tapSlop else { return nil }
+        guard let hovered, count > 0, hovered >= 0, hovered < count else { return nil }
+        return hovered
+    }
+}

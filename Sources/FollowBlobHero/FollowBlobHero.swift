@@ -17,6 +17,7 @@ import FollowBlobCore
 /// ```swift
 /// FollowBlobHero()
 /// FollowBlobHero(headline: "Ship delightful apps.", subhead: "…", primary: "Start free") { signUp() }
+/// FollowBlobHero(headline: "Stick them.") { Button("Start") { begin() } }
 /// ```
 public struct FollowBlobHero: View {
     private let eyebrow: String
@@ -26,6 +27,8 @@ public struct FollowBlobHero: View {
     private let secondary: String
     private let onPrimary: () -> Void
     private let onSecondary: () -> Void
+    /// Replaces the built-in buttons when set. Nil keeps those buttons.
+    private let customCTA: AnyView?
 
     @State private var engine = BlobEngine()
     @State private var palette = 0
@@ -41,6 +44,22 @@ public struct FollowBlobHero: View {
         self.eyebrow = eyebrow; self.headline = headline; self.subhead = subhead
         self.primary = primary; self.secondary = secondary; self.onPrimary = onPrimary
         self.onSecondary = onSecondary
+        self.customCTA = nil
+    }
+
+    /// Replaces the two built-in buttons. The headline, subhead, blob and palette chips stay.
+    public init<CTA: View>(eyebrow: String = "New in motion",
+                           headline: String = "Interfaces that move with your finger.",
+                           subhead: String = "A hero that follows you around and melts into colour, built entirely from springs.",
+                           @ViewBuilder cta: () -> CTA) {
+        self.eyebrow = eyebrow
+        self.headline = headline
+        self.subhead = subhead
+        self.primary = ""
+        self.secondary = ""
+        self.onPrimary = {}
+        self.onSecondary = {}
+        self.customCTA = AnyView(cta())
     }
 
     public var body: some View {
@@ -102,24 +121,29 @@ public struct FollowBlobHero: View {
                 .font(.system(size: 19))
                 .foregroundStyle(Color(white: 0.25))
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                Button(action: onPrimary) {
-                    Text("\(primary)  →")
-                        .font(.system(size: 15, weight: .semibold))
-                        .padding(.horizontal, 18).frame(height: 44)
-                        .background(.black, in: Capsule())
-                        .foregroundStyle(.white)
+            if let customCTA {
+                customCTA
+                    .padding(.top, 8)
+            } else {
+                HStack(spacing: 10) {
+                    Button(action: onPrimary) {
+                        Text("\(primary)  →")
+                            .font(.system(size: 15, weight: .semibold))
+                            .padding(.horizontal, 18).frame(height: 44)
+                            .background(.black, in: Capsule())
+                            .foregroundStyle(.white)
+                    }
+                    Button(action: onSecondary) {
+                        Text(secondary)
+                            .font(.system(size: 15, weight: .semibold))
+                            .padding(.horizontal, 18).frame(height: 44)
+                            .overlay(Capsule().strokeBorder(Color(white: 0.8), lineWidth: 1))
+                            .foregroundStyle(.black)
+                    }
                 }
-                Button(action: onSecondary) {
-                    Text(secondary)
-                        .font(.system(size: 15, weight: .semibold))
-                        .padding(.horizontal, 18).frame(height: 44)
-                        .overlay(Capsule().strokeBorder(Color(white: 0.8), lineWidth: 1))
-                        .foregroundStyle(.black)
-                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
             }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
         }
     }
 

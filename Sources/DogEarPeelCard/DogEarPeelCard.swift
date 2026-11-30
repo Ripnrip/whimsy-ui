@@ -19,19 +19,44 @@ import DogEarCore
 ///
 /// ```swift
 /// DogEarPeelCard()
+/// DogEarPeelCard(frontAccessibilityLabel: "Invitation", backAccessibilityLabel: "Note") {
+///     InviteFront()
+/// } back: {
+///     SecretNote()
+/// }
 /// ```
 public struct DogEarPeelCard: View {
     @State private var engine = DogEarEngine()
     @State private var isAnimating = true
     @State private var isDragging = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let customFront: AnyView?
+    private let customBack: AnyView?
+    private let frontLabel: String?
+    private let backLabel: String?
 
     /// The note's cream paper, and the card's lilac back (so the flap reads as a different sheet than the note).
     static let paper = Color(red: 0.97, green: 0.94, blue: 0.86)
     static let backPaper = Color(red: 0.93, green: 0.89, blue: 0.96)
     static let overlayPadding = 260.0
 
-    public init() {}
+    public init() {
+        customFront = nil
+        customBack = nil
+        frontLabel = nil
+        backLabel = nil
+    }
+
+    /// Replaces the invitation and the hidden note. The peel geometry stays.
+    public init<Front: View, Back: View>(frontAccessibilityLabel: String? = nil,
+                                         backAccessibilityLabel: String? = nil,
+                                         @ViewBuilder front: () -> Front,
+                                         @ViewBuilder back: () -> Back) {
+        customFront = AnyView(front())
+        customBack = AnyView(back())
+        frontLabel = frontAccessibilityLabel
+        backLabel = backAccessibilityLabel
+    }
 
     public var body: some View {
         TimelineView(.animation(paused: !isAnimating)) { timeline in
@@ -63,19 +88,19 @@ public struct DogEarPeelCard: View {
 
     private func cardStack(_ m: DogEarModel, _ f: DogEarFrame) -> some View {
         ZStack {
-            NoteView(content: m.content)
+            noteFace(m)
                 .clipShape(RoundedRectangle(cornerRadius: DogEarLayout.cornerRadius, style: .continuous))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(m.content.noteLabel)
+                .accessibilityLabel(backLabel ?? m.content.noteLabel)
                 .accessibilityHidden(!m.noteRevealed)
 
-            InvitationFront(content: m.content)
+            frontFace(m)
                 .clipShape(PolygonShape(polygon: f.flat))
                 .shadow(color: .black.opacity(DogEarShading.cardShadowOpacity), radius: DogEarShading.cardShadowRadius, y: DogEarShading.cardShadowY)
                 .scaleEffect(f.cardScale)
                 .opacity(f.cardOpacity)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(m.accessibilityLabel)
+                .accessibilityLabel(frontLabel ?? m.accessibilityLabel)
                 .accessibilityValue(m.accessibilityValue)
                 .accessibilityHint("Drag the bottom-right corner to peel the card away")
                 .accessibilityAction(named: "Peel") { engine.peel(at: Date()); isAnimating = true }
@@ -96,6 +121,28 @@ public struct DogEarPeelCard: View {
             isAnimating = true
         })
         .overlay { FlapLayer(frame: f).allowsHitTesting(false) }
+    }
+
+    private func frontFace(_ m: DogEarModel) -> some View {
+        Group {
+            if let customFront {
+                customFront
+            } else {
+                InvitationFront(content: m.content)
+            }
+        }
+        .frame(width: DogEarLayout.width, height: DogEarLayout.height)
+    }
+
+    private func noteFace(_ m: DogEarModel) -> some View {
+        Group {
+            if let customBack {
+                customBack
+            } else {
+                NoteView(content: m.content)
+            }
+        }
+        .frame(width: DogEarLayout.width, height: DogEarLayout.height)
     }
 }
 
