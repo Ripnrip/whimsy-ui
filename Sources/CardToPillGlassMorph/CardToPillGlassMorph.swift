@@ -21,12 +21,15 @@ import SwiftUI
 /// ```
 ///
 /// `onPaid` fires once, with the success haptic, when the lights settle into the mark.
+/// Pass `progress` to drive the morph from outside (0 is the card, 1 is the pill).
+/// Leave it nil and the pill keeps its own clock.
 public struct CardToPillGlassMorph: View {
     private let amount: String
     private let label: String
     private let payTitle: String
     private let amberColor: GlassRGB
     private let redColor: GlassRGB
+    private let externalProgress: Binding<Double>?
     private let onPaid: () -> Void
 
     @State private var model = GlassMorphModel()
@@ -39,38 +42,70 @@ public struct CardToPillGlassMorph: View {
                 payTitle: String = GlassMorphTuning.payTitle,
                 amber: GlassRGB = GlassMorphTuning.amber,
                 red: GlassRGB = GlassMorphTuning.red,
+                progress: Binding<Double>? = nil,
                 onPaid: @escaping () -> Void = {}) {
         self.amount = amount
         self.label = label
         self.payTitle = payTitle
         self.amberColor = amber
         self.redColor = red
+        self.externalProgress = progress
         self.onPaid = onPaid
     }
 
     public var body: some View {
-        TimelineView(.animation(paused: model.isAtRest)) { timeline in
+        timeline
+            .frame(width: GlassMorphTuning.canvasWidth, height: GlassMorphTuning.canvasHeight)
+            .clipped()
+            .onAppear { model.setReduceMotion(reduceMotion) }
+            .onChange(of: reduceMotion) { _, on in model.setReduceMotion(on) }
+            .sensoryFeedback(.success, trigger: hapticTick)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(label), \(amount)")
+            .accessibilityValue(accessValue)
+            .modifier(PayAccess(enabled: externalProgress == nil, hint: accessHint, payTitle: payTitle, pay: { beginPay() }))
+    }
+
+    @ViewBuilder
+    private var timeline: some View {
+        if externalProgress != nil {
             stage
-                .onChange(of: timeline.date) { _, now in advance(to: now) }
+        } else {
+            TimelineView(.animation(paused: model.isAtRest)) { timeline in
+                stage
+                    .onChange(of: timeline.date) { _, now in advance(to: now) }
+            }
         }
-        .frame(width: GlassMorphTuning.canvasWidth, height: GlassMorphTuning.canvasHeight)
-        .clipped()
-        .onAppear { model.setReduceMotion(reduceMotion) }
-        .onChange(of: reduceMotion) { _, on in model.setReduceMotion(on) }
-        .sensoryFeedback(.success, trigger: hapticTick)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(label), \(amount)")
-        .accessibilityValue(model.accessibilityValue)
-        .accessibilityHint(model.phase == .card ? "Double tap to pay" : "Payment in progress")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { beginPay() }
-        .accessibilityAction(named: payTitle) { beginPay() }
+    }
+
+    private var accessValue: String {
+        if let externalProgress {
+            return GlassMorphDrive.accessibilityValue(progress: externalProgress.wrappedValue)
+        }
+        return model.accessibilityValue
+    }
+
+    private var accessHint: String {
+        if externalProgress != nil { return "Progress is controlled externally" }
+        return model.phase == .card ? "Double tap to pay" : "Payment in progress"
     }
 
     private var stage: some View {
         ZStack {
             background
-            if model.reduceMotion {
+            if let driven = drivenPose, !driven.travels {
+                pose(progress: 0, textOpacity: 1, dotOpacity: 0, glow: 1, edge: 0)
+                    .opacity(1 - driven.crossfade)
+                pose(progress: 1, textOpacity: 0, dotOpacity: 1, glow: 0, edge: 0)
+                    .opacity(driven.crossfade)
+                    .allowsHitTesting(false)
+            } else if let driven = drivenPose {
+                pose(progress: driven.progress,
+                     textOpacity: driven.textOpacity,
+                     dotOpacity: driven.dotOpacity,
+                     glow: driven.glowOpacity,
+                     edge: driven.edgeGlow)
+            } else if model.reduceMotion {
                 pose(progress: 0, textOpacity: 1, dotOpacity: 0, glow: 1, edge: 0)
                     .opacity(1 - model.crossfade)
                 pose(progress: 1, textOpacity: 0, dotOpacity: 1, glow: 0, edge: 0)
@@ -85,6 +120,11 @@ public struct CardToPillGlassMorph: View {
                      flip: model.displayFlip)
             }
         }
+    }
+
+    private var drivenPose: GlassMorphDrive.Pose? {
+        guard let externalProgress else { return nil }
+        return GlassMorphDrive.pose(externalProgress.wrappedValue, reduceMotion: reduceMotion)
     }
 
     private var background: some View {
@@ -180,7 +220,7 @@ public struct CardToPillGlassMorph: View {
                           y: GlassMorphTuning.cardHeight / 2 + GlassMorphTuning.payButtonLocal.y)
         }
         .opacity(textOpacity)
-        .allowsHitTesting(model.phase == .card && textOpacity > 0.5)
+        .allowsHitTesting(externalProgress == nil && model.phase == .card && textOpacity > 0.5)
     }
 
     private var brand: some View {
@@ -199,10 +239,11 @@ public struct CardToPillGlassMorph: View {
                 .background(Capsule().fill(Color.white.opacity(0.94)))
         }
         .buttonStyle(.plain)
-        .disabled(model.phase != .card)
+        .disabled(externalProgress != nil || model.phase != .card)
     }
 
     private func beginPay() {
+        guard externalProgress == nil else { return }
         handle(model.pay())
     }
 
@@ -219,6 +260,26 @@ public struct CardToPillGlassMorph: View {
                 onPaid()
                 AccessibilityNotification.Announcement(GlassMorphTuning.announcement).post()
             }
+        }
+    }
+}
+
+/// Pay VoiceOver actions. Omitted when an external progress binding drives the pill.
+private struct PayAccess: ViewModifier {
+    var enabled: Bool
+    var hint: String
+    var payTitle: String
+    var pay: () -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .accessibilityHint(hint)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(pay)
+                .accessibilityAction(named: payTitle, pay)
+        } else {
+            content.accessibilityHint(hint)
         }
     }
 }

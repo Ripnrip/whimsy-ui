@@ -44,11 +44,20 @@ public struct GlassDropItem: Equatable, Hashable, Sendable, Identifiable {
     public var symbol: String
     public var destructive: Bool
 
-    public init(title: String, symbol: String, destructive: Bool = false, id: String? = nil) {
+    /// Memberwise initializer. `id` is stored as given.
+    public init(id: String, title: String, symbol: String, destructive: Bool) {
+        self.id = id
         self.title = title
         self.symbol = symbol
         self.destructive = destructive
+    }
+
+    /// `id` defaults to `title`.
+    public init(title: String, symbol: String, destructive: Bool = false, id: String? = nil) {
         self.id = id ?? title
+        self.title = title
+        self.symbol = symbol
+        self.destructive = destructive
     }
 
     public static let share = GlassDropItem(title: "Share", symbol: "square.and.arrow.up", id: "share")

@@ -38,6 +38,7 @@ let package = Package(
         .library(name: "TiltPhotoGrid", targets: ["TiltPhotoGrid"]),
         .library(name: "ScrollSpinWatch", targets: ["ScrollSpinWatch"]),
         // The pure-Swift cores on their own (no SwiftUI; build anywhere).
+        .library(name: "WhimsyCore", targets: ["WhimsyCore"]),
         .library(name: "PopTherapyCore", targets: ["PopTherapyCore"]),
         .library(name: "MagneticBeadCore", targets: ["MagneticBeadCore"]),
         .library(name: "EraserDeleteCore", targets: ["EraserDeleteCore"]),

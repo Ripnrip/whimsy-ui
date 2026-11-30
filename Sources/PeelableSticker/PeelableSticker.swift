@@ -17,6 +17,8 @@ import PeelCore
 /// ```swift
 /// PeelableSticker()
 /// PeelableSticker(prompt: "Peel me")
+/// PeelableSticker(accessibilityLabel: "Star") { Image("star").resizable().scaledToFit() }
+/// PeelableSticker(image: Image("star"), accessibilityLabel: "Star")
 /// ```
 public struct PeelableSticker: View {
     @State private var engine = PeelEngine()
@@ -26,9 +28,31 @@ public struct PeelableSticker: View {
     @State private var tears = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let prompt: String
+    /// Nil draws the emoji. Otherwise this view fills the sticker face.
+    private let customFace: AnyView?
+    /// Nil uses the emoji’s name. Custom faces need their own label.
+    private let faceLabel: String?
 
     public init(prompt: String = "Peel from a corner") {
         self.prompt = prompt
+        self.customFace = nil
+        self.faceLabel = nil
+    }
+
+    /// The peel, flap and glue stay. `content` is the sticker’s face.
+    public init<Content: View>(prompt: String = "Peel from a corner",
+                               accessibilityLabel: String? = nil,
+                               @ViewBuilder content: () -> Content) {
+        self.prompt = prompt
+        self.customFace = AnyView(content())
+        self.faceLabel = accessibilityLabel ?? "Sticker"
+    }
+
+    /// An image in the sticker’s face. Peeled, torn and tumbling pieces carry it too.
+    public init(image: Image, prompt: String = "Peel from a corner", accessibilityLabel: String = "Sticker") {
+        self.init(prompt: prompt, accessibilityLabel: accessibilityLabel) {
+            image.resizable().scaledToFit()
+        }
     }
 
     public var body: some View {
@@ -39,9 +63,12 @@ public struct PeelableSticker: View {
                 ZStack {
                     PeelBackdrop()
                     Canvas { ctx, size in
-                        PeelRenderer.draw(m, in: &ctx, size: size)
+                        PeelRenderer.draw(m, in: &ctx, size: size, drawEmoji: customFace == nil)
                     }
                     .accessibilityHidden(true)
+                    if let customFace {
+                        PeelCustomFaces(model: m, content: customFace)
+                    }
                     caption(m, size: proxy.size)
                     accessibleSticker(m)
                 }
@@ -97,7 +124,7 @@ public struct PeelableSticker: View {
             .frame(width: s, height: s)
             .position(x: CGFloat(m.center.x), y: CGFloat(m.center.y))
             .accessibilityElement()
-            .accessibilityLabel("\(m.design.name) sticker")
+            .accessibilityLabel(faceLabel ?? "\(m.design.name) sticker")
             .accessibilityValue(m.peel == nil ? "Peeled off" : "\(Int((fraction * 100).rounded())) percent peeled")
             .accessibilityHint("Drag from a corner to peel it.")
             .accessibilityAction(named: "Peel off") {
@@ -143,7 +170,7 @@ private struct PeelBackdrop: View {
 
 /// Draws the sticker, its flap and shadows, the glue residue and any flying pieces.
 enum PeelRenderer {
-    static func draw(_ m: PeelModel, in ctx: inout GraphicsContext, size: CGSize) {
+    static func draw(_ m: PeelModel, in ctx: inout GraphicsContext, size: CGSize, drawEmoji: Bool = true) {
         let design = m.design
         let footprint = path(m.shape)
 
@@ -162,7 +189,7 @@ enum PeelRenderer {
                 layer.translateBy(x: CGFloat(-m.center.x), y: CGFloat(-m.center.y))
                 layer.opacity = min(1, a * 1.6)
             }
-            drawSticker(peel, art: m.center, design: design, in: &layer, castShadow: true)
+            drawSticker(peel, art: m.center, design: design, in: &layer, castShadow: true, drawEmoji: drawEmoji)
         }
 
         for piece in m.pieces {
@@ -173,13 +200,13 @@ enum PeelRenderer {
             layer.rotate(by: .radians(b.angle))
             let s = CGFloat(m.scale(of: piece))
             layer.scaleBy(x: s, y: s)
-            drawSticker(piece.peel, art: piece.artOffset, design: design, in: &layer, castShadow: true)
+            drawSticker(piece.peel, art: piece.artOffset, design: design, in: &layer, castShadow: true, drawEmoji: drawEmoji)
         }
     }
 
     /// One sticker (or torn piece) whose artwork is centred on `art`.
     static func drawSticker(_ peel: PeelState, art: Vec2, design: StickerDesign,
-                            in ctx: inout GraphicsContext, castShadow: Bool) {
+                            in ctx: inout GraphicsContext, castShadow: Bool, drawEmoji: Bool = true) {
         let flat = path(peel.flat)
         let flap = path(peel.flap)
         let lift = peel.fraction
@@ -194,7 +221,7 @@ enum PeelRenderer {
         // Front face, clipped to what's still flat.
         var front = ctx
         front.clip(to: flat)
-        drawFace(art: art, design: design, in: &front)
+        drawFace(art: art, design: design, drawEmoji: drawEmoji, in: &front)
 
         guard let fold = peel.fold, !peel.flap.isEmpty else { return }
         let reach = peel.flap.points.map { fold.signedDistance($0) }.max() ?? 0
@@ -240,7 +267,7 @@ enum PeelRenderer {
     }
 
     /// The printed face: a white die-cut border around a tinted panel with the emoji.
-    static func drawFace(art: Vec2, design: StickerDesign, in ctx: inout GraphicsContext) {
+    static func drawFace(art: Vec2, design: StickerDesign, drawEmoji: Bool = true, in ctx: inout GraphicsContext) {
         let s = PeelModel.size
         let outer = path(Polygon.roundedRect(center: art, width: s, height: s, cornerRadius: PeelModel.cornerRadius, segments: 10))
         ctx.fill(outer, with: .color(.white))
@@ -256,8 +283,10 @@ enum PeelRenderer {
         ctx.fill(inner, with: .linearGradient(
             Gradient(colors: [.white.opacity(0.35), .white.opacity(0)]),
             startPoint: point(art + Vec2(0, -s / 2)), endPoint: point(art + Vec2(0, -s * 0.05))))
-        let emoji = ctx.resolve(Text(design.emoji).font(.system(size: 92)))
-        ctx.draw(emoji, at: point(art + Vec2(0, 4)), anchor: .center)
+        if drawEmoji {
+            let emoji = ctx.resolve(Text(design.emoji).font(.system(size: 92)))
+            ctx.draw(emoji, at: point(art + Vec2(0, 4)), anchor: .center)
+        }
     }
 
     static func path(_ poly: Polygon) -> Path {
@@ -270,6 +299,61 @@ enum PeelRenderer {
     }
 
     static func point(_ v: Vec2) -> CGPoint { CGPoint(x: v.x, y: v.y) }
+}
+
+/// The caller’s face, clipped to whatever paper is still flat, including torn pieces.
+private struct PeelCustomFaces: View {
+    let model: PeelModel
+    let content: AnyView
+
+    var body: some View {
+        ZStack {
+            if let peel = model.peel {
+                face(at: scaled(model.center, about: model.center, by: model.appear),
+                     clippedTo: peel.flat.points.map { scaled($0, about: model.center, by: model.appear) })
+                    .opacity(min(1, model.appear * 1.6))
+            }
+            ForEach(Array(model.pieces.enumerated()), id: \.offset) { _, piece in
+                let scale = model.scale(of: piece)
+                face(at: world(piece.artOffset, position: piece.body.position, angle: piece.body.angle, scale: scale),
+                     clippedTo: piece.peel.flat.points.map { world($0, position: piece.body.position, angle: piece.body.angle, scale: scale) })
+                    .opacity(model.opacity(of: piece))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func face(at art: Vec2, clippedTo points: [Vec2]) -> some View {
+        let inner = PeelModel.size - 22
+        return content
+            .frame(width: inner, height: inner)
+            .position(x: art.x, y: art.y)
+            .mask(PeelPolygonMask(points: points))
+    }
+
+    private func scaled(_ point: Vec2, about center: Vec2, by scale: Double) -> Vec2 {
+        center + (point - center) * scale
+    }
+
+    /// Local sticker point → view point. Matches the canvas: translate, rotate, scale.
+    private func world(_ local: Vec2, position: Vec2, angle: Double, scale: Double) -> Vec2 {
+        let c = cos(angle), s = sin(angle)
+        let x = local.x * scale, y = local.y * scale
+        return position + Vec2(x * c - y * s, x * s + y * c)
+    }
+}
+
+private struct PeelPolygonMask: Shape {
+    var points: [Vec2]
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard let first = points.first, points.count >= 3 else { return path }
+        path.move(to: CGPoint(x: first.x, y: first.y))
+        for point in points.dropFirst() { path.addLine(to: CGPoint(x: point.x, y: point.y)) }
+        path.closeSubpath()
+        return path
+    }
 }
 
 #Preview {

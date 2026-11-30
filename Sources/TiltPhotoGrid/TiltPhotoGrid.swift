@@ -19,6 +19,8 @@ import CoreMotion
 /// ```swift
 /// TiltPhotoGrid()
 /// TiltPhotoGrid(phrases: ["NORTH WIND", "FIELD NOTES 2026"], useDeviceMotion: false)
+/// TiltPhotoGrid(items: photos) { photo in Image(photo).resizable().scaledToFill() }
+/// TiltPhotoGrid(images: [Image("a"), Image("b")])
 /// ```
 public struct TiltPhotoGrid: View {
     @State private var engine: TiltEngine
@@ -26,6 +28,9 @@ public struct TiltPhotoGrid: View {
     @State private var cuts = 0
     @State private var finished = false
     private let useDeviceMotion: Bool
+    /// Index into the caller’s items. Nil keeps the generated portraits.
+    private let portraits: ((Int) -> AnyView)?
+    private let albumLabel: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS) && !targetEnvironment(simulator)
     @State private var motion = MotionInput()
@@ -34,6 +39,31 @@ public struct TiltPhotoGrid: View {
     public init(phrases: [String] = ["WHIMSY STUDIO", "PHOTO ALBUM 2026", "2026 SHOWCASE APERTURE"], useDeviceMotion: Bool = true) {
         _engine = State(initialValue: TiltEngine(intro: KineticIntro(phrases: phrases)))
         self.useDeviceMotion = useDeviceMotion
+        self.portraits = nil
+        self.albumLabel = nil
+    }
+
+    /// One view per item. The masonry count follows `items`. Pass `accessibilityLabel` to name the album for VoiceOver.
+    public init<Item, Content: View>(phrases: [String] = ["WHIMSY STUDIO", "PHOTO ALBUM 2026", "2026 SHOWCASE APERTURE"],
+                                     useDeviceMotion: Bool = true,
+                                     accessibilityLabel: String? = nil,
+                                     items: [Item],
+                                     @ViewBuilder content: @escaping (Item) -> Content) {
+        _engine = State(initialValue: TiltEngine(intro: KineticIntro(phrases: phrases), cardCount: items.count))
+        self.useDeviceMotion = useDeviceMotion
+        self.albumLabel = accessibilityLabel
+        let items = items
+        self.portraits = { index in AnyView(content(items[index])) }
+    }
+
+    /// Generated portraits replaced by images, in order.
+    public init(phrases: [String] = ["WHIMSY STUDIO", "PHOTO ALBUM 2026", "2026 SHOWCASE APERTURE"],
+                useDeviceMotion: Bool = true,
+                accessibilityLabel: String? = nil,
+                images: [Image]) {
+        self.init(phrases: phrases, useDeviceMotion: useDeviceMotion, accessibilityLabel: accessibilityLabel, items: images) { image in
+            image.resizable().scaledToFill()
+        }
     }
 
     public var body: some View {
@@ -84,7 +114,7 @@ public struct TiltPhotoGrid: View {
         .animation(.easeOut(duration: 0.3), value: finished)
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.8), trigger: cuts)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(finished ? "Photo album, \(engine.grid.cards.count) portraits" : engine.intro.phrases.map { $0.joined(separator: " ") }.joined(separator: ", "))
+        .accessibilityLabel(albumLabel ?? (finished ? "Photo album, \(engine.grid.cards.count) portraits" : engine.intro.phrases.map { $0.joined(separator: " ") }.joined(separator: ", ")))
         .accessibilityAction(named: "Skip intro") { engine.skipIntro(); isAnimating = true }
         .accessibilityAction(named: "Replay intro") { engine.restart(); isAnimating = true }
         .onAppear { startMotion() }
@@ -124,7 +154,13 @@ public struct TiltPhotoGrid: View {
             ForEach(grid.cards, id: \.index) { card in
                 let p = TiltEngine.reveal(f.intro.reveal - grid.revealDelay(of: card, from: origin))
                 let par = f.parallax(card.depth)
-                PortraitCard(spec: card.portrait)
+                Group {
+                    if let portraits {
+                        portraits(card.index)
+                    } else {
+                        PortraitCard(spec: card.portrait)
+                    }
+                }
                     .frame(width: card.width, height: card.height)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .shadow(color: .black.opacity(0.08 + 0.14 * card.depth), radius: 5 + 9 * card.depth, x: 0, y: 3 + 9 * card.depth)
@@ -245,14 +281,21 @@ struct TiltFrame {
 /// Owns the timeline and springs outside SwiftUI's dependency tracking.
 final class TiltEngine {
     let intro: KineticIntro
-    let grid = MasonryGrid()
+    let grid: MasonryGrid
     private var tilt = PlaneTilt()
     private var start: Date?
     private var lastDate: Date?
     private var finger: Vec2?
     private var motion: Vec2?
 
-    init(intro: KineticIntro) { self.intro = intro }
+    init(intro: KineticIntro, cardCount: Int? = nil) {
+        self.intro = intro
+        if let cardCount {
+            grid = MasonryGrid(count: max(cardCount, 0))
+        } else {
+            grid = MasonryGrid()
+        }
+    }
 
     func setFinger(_ n: Vec2?) { finger = n; tilt.setInput(finger ?? motion) }
     func setMotion(_ n: Vec2?) { motion = n; if finger == nil { tilt.setInput(n) } }

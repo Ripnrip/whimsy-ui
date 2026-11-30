@@ -13,6 +13,7 @@ import ScatterRegroupCore
 /// A `columns × rows` grid of gradient tiles that scatters and regroups when tapped.
 ///
 /// Pass `isScattered` to drive it from outside; otherwise the grid keeps its own state.
+/// Pass `items` to draw those views instead of the generated gradients.
 public struct ScatterRegroupGrid: View {
     private let external: Binding<Bool>?
     @State private var internalScattered = false
@@ -20,6 +21,9 @@ public struct ScatterRegroupGrid: View {
     @State private var isAnimating = false
     /// Regroup haptic for the Reduce Motion crossfade (the spring path counts landings).
     @State private var crossfadeRegroups = 0
+    /// Nil keeps the generated gradient tiles.
+    private let tileContent: ((Int) -> AnyView)?
+    private let tileLabel: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// - Parameters:
@@ -31,12 +35,58 @@ public struct ScatterRegroupGrid: View {
                 isScattered: Binding<Bool>? = nil) {
         external = isScattered
         _engine = State(initialValue: ScatterEngine(columns: columns, rows: rows, seed: seed))
+        tileContent = nil
+        tileLabel = nil
+    }
+
+    /// Sizes the grid to `items` (columns wide). An empty list keeps the built-in tiles.
+    public init<Item, Content: View>(columns: Int = 4,
+                                     seed: UInt64 = UInt64.random(in: 0...UInt64.max),
+                                     isScattered: Binding<Bool>? = nil,
+                                     accessibilityLabel: String? = nil,
+                                     items: [Item],
+                                     @ViewBuilder content: @escaping (Item) -> Content) {
+        external = isScattered
+        tileLabel = accessibilityLabel
+        if items.isEmpty {
+            _engine = State(initialValue: ScatterEngine(columns: columns, rows: 6, seed: seed))
+            tileContent = nil
+        } else {
+            let cols = max(columns, 1)
+            let rows = max(Int(ceil(Double(items.count) / Double(cols))), 1)
+            _engine = State(initialValue: ScatterEngine(columns: cols, rows: rows, seed: seed))
+            let items = items
+            tileContent = { index in
+                guard items.indices.contains(index) else { return AnyView(Color.clear) }
+                return AnyView(content(items[index]))
+            }
+        }
+    }
+
+    /// Images in order, one per tile. The grid grows to fit them.
+    public init(columns: Int = 4,
+                seed: UInt64 = UInt64.random(in: 0...UInt64.max),
+                isScattered: Binding<Bool>? = nil,
+                accessibilityLabel: String? = nil,
+                images: [Image]) {
+        self.init(columns: columns, seed: seed, isScattered: isScattered, accessibilityLabel: accessibilityLabel, items: images) { image in
+            image.resizable().scaledToFill()
+        }
     }
 
     private var scattered: Bool { external?.wrappedValue ?? internalScattered }
 
     private func setScattered(_ value: Bool) {
         if let external { external.wrappedValue = value } else { internalScattered = value }
+    }
+
+    @ViewBuilder
+    private func tiles(_ draw: [TileDrawState]) -> some View {
+        if let tileContent {
+            CustomTiles(tiles: draw, layout: engine.model.layout, content: tileContent)
+        } else {
+            TileCanvas(tiles: draw, layout: engine.model.layout)
+        }
     }
 
     public var body: some View {
@@ -46,12 +96,12 @@ public struct ScatterRegroupGrid: View {
                 ZStack {
                     if reduceMotion {
                         // Crossfade between the two static layouts.
-                        TileCanvas(tiles: engine.homeTiles, layout: engine.model.layout)
+                        tiles(engine.homeTiles)
                             .opacity(scattered ? 0 : 1)
-                        TileCanvas(tiles: engine.scatteredTiles, layout: engine.model.layout)
+                        tiles(engine.scatteredTiles)
                             .opacity(scattered ? 1 : 0)
                     } else {
-                        TileCanvas(tiles: engine.liveTiles, layout: engine.model.layout)
+                        tiles(engine.liveTiles)
                     }
                 }
                 .animation(reduceMotion ? .easeInOut(duration: 0.3) : nil, value: scattered)
@@ -79,7 +129,7 @@ public struct ScatterRegroupGrid: View {
         }
         .sensoryFeedback(.impact(weight: .light), trigger: crossfadeRegroups)
         .accessibilityElement()
-        .accessibilityLabel(Text("Tile grid"))
+        .accessibilityLabel(Text(tileLabel ?? "Tile grid"))
         .accessibilityValue(Text(scattered ? "Scattered" : "Arranged"))
         .accessibilityHint(Text(scattered ? "Double-tap to regroup the tiles." : "Double-tap to scatter the tiles."))
         .accessibilityAddTraits(.isButton)
@@ -169,6 +219,28 @@ final class ScatterEngine {
 }
 
 // MARK: - Drawing
+
+/// Caller-supplied tiles in the same places the canvas would draw the gradients.
+private struct CustomTiles: View {
+    let tiles: [TileDrawState]
+    let layout: TileLayout
+    let content: (Int) -> AnyView
+
+    var body: some View {
+        ZStack {
+            ForEach(tiles, id: \.index) { tile in
+                content(tile.index)
+                    .frame(width: layout.tileWidth, height: layout.tileHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: min(layout.tileWidth, layout.tileHeight) * 0.22, style: .continuous))
+                    .shadow(color: .black.opacity(0.14 + 0.12 * tile.lift), radius: 2 + 8 * tile.lift, y: 2 + 6 * tile.lift)
+                    .rotationEffect(.radians(tile.rotation))
+                    .scaleEffect(tile.scale)
+                    .position(x: tile.center.x, y: tile.center.y)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
 
 /// Draws the tiles in one Canvas: rounded rects with a per-tile gradient, a top highlight, and a
 /// shadow that grows as the tile lifts away from home. Lifted tiles draw on top.

@@ -9,8 +9,8 @@
 //  There is no Metal shader. The goo is the same Canvas filter PourOpenMenu uses.
 
 #if canImport(SwiftUI)
+@_exported import GlassPourCore
 import SwiftUI
-import GlassPourCore
 
 /// A long-press glass drop that pours open into a menu.
 ///

@@ -415,3 +415,58 @@ private let cycle: [GlassMorphEvent] = [.paid, .settled, .unfolding, .returned]
         #expect(GlassMorphTuning.canvasHeight == 844)
     }
 }
+
+@Suite("External progress")
+struct GlassMorphDriveTests {
+    @Test func progressClampsIntoTheUnitInterval() {
+        #expect(GlassMorphDrive.clamped(0) == 0)
+        #expect(GlassMorphDrive.clamped(1) == 1)
+        #expect(GlassMorphDrive.clamped(0.4) == 0.4)
+        #expect(GlassMorphDrive.clamped(-0.2) == 0)
+        #expect(GlassMorphDrive.clamped(1.4) == 1)
+        #expect(GlassMorphDrive.clamped(.nan) == 0)
+        #expect(GlassMorphDrive.clamped(.infinity) == 0)
+        #expect(GlassMorphDrive.clamped(-.infinity) == 0)
+    }
+
+    @Test func endpointsMatchTheRestingCardAndPill() {
+        let card = GlassMorphDrive.pose(0, reduceMotion: false)
+        let pill = GlassMorphDrive.pose(1, reduceMotion: false)
+        #expect(card.travels && pill.travels)
+        #expect(card.crossfade == 0 && pill.crossfade == 0)
+        #expect(card.frame == GlassMorphLayout.frame(progress: 0))
+        #expect(pill.frame == GlassMorphLayout.frame(progress: 1))
+        #expect(card.textOpacity == 1 && card.dotOpacity == 0 && card.glowOpacity == 1 && card.edgeGlow == 0)
+        #expect(pill.textOpacity == 0 && pill.dotOpacity == 1 && pill.glowOpacity == 0 && pill.edgeGlow == 0)
+        #expect(card.accessibilityValue == GlassMorphTuning.readyValue)
+        #expect(pill.accessibilityValue == GlassMorphTuning.paidValue)
+        #expect(card.frame != pill.frame)
+    }
+
+    @Test func midProgressUsesTheMorphingOpacities() {
+        let mid = GlassMorphDrive.pose(0.5, reduceMotion: false)
+        #expect(mid.progress == 0.5)
+        #expect(mid.frame == GlassMorphLayout.frame(progress: 0.5))
+        #expect(mid.travels && mid.crossfade == 0 && mid.edgeGlow == 0)
+        #expect(mid.textOpacity == GlassMorphLayout.cardContentOpacity(phase: .morphing, progress: 0.5, flip: 0, reduceMotion: false))
+        #expect(mid.dotOpacity == GlassMorphLayout.dotOpacity(phase: .morphing, progress: 0.5, flip: 0, reduceMotion: false))
+        #expect(mid.glowOpacity == GlassMorphLayout.glowOpacity(phase: .morphing, progress: 0.5, flip: 0, reduceMotion: false))
+        #expect(mid.accessibilityValue == GlassMorphTuning.payingValue)
+        let over = GlassMorphDrive.pose(3, reduceMotion: false)
+        #expect(over.progress == 1 && over.accessibilityValue == GlassMorphTuning.paidValue)
+    }
+
+    @Test func reduceMotionCrossfadesInsteadOfTravelling() {
+        let mid = GlassMorphDrive.pose(0.35, reduceMotion: true)
+        #expect(mid.travels == false)
+        #expect(mid.crossfade == 0.35)
+        #expect(mid.progress == 0.35)
+        #expect(mid.frame == GlassMorphLayout.frame(progress: 0.35))
+        #expect(mid.textOpacity == GlassMorphLayout.cardContentOpacity(phase: .morphing, progress: 0.35, flip: 0, reduceMotion: true))
+        #expect(mid.dotOpacity == GlassMorphLayout.dotOpacity(phase: .morphing, progress: 0.35, flip: 0, reduceMotion: true))
+        #expect(mid.glowOpacity == GlassMorphLayout.glowOpacity(phase: .morphing, progress: 0.35, flip: 0, reduceMotion: true))
+        #expect(mid.edgeGlow == 0)
+        #expect(GlassMorphDrive.pose(.nan, reduceMotion: true).progress == 0)
+        #expect(GlassMorphDrive.pose(.nan, reduceMotion: true).accessibilityValue == GlassMorphTuning.readyValue)
+    }
+}

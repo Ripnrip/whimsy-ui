@@ -40,6 +40,8 @@ public struct RubberBandCard: Identifiable, Equatable, Sendable {
 ///     RubberBandCard(title: "Night Train", kicker: "PLATFORM 4", detail: "Windows with the lamp on."),
 ///     RubberBandCard(title: "Botanic", kicker: "GLASSHOUSE", detail: "A plant remembered by a stencil."),
 /// ]) { card in print(card.title) }
+/// RubberBandCardHand(cards: cards) { card in Image(card.title).resizable().scaledToFill() }
+/// RubberBandCardHand(images: photos)
 /// ```
 ///
 /// The hand is always five cards. A shorter list is filled from the built-in designs; extras are dropped.
@@ -53,6 +55,14 @@ public struct RubberBandCardHand: View {
 
     private let cards: [(copy: RubberBandCard, spec: RubberBandCardSpec)]
     private let onOpen: (RubberBandCard) -> Void
+    private let picture: Picture
+    private let cardLabel: ((RubberBandCard) -> String)?
+
+    private enum Picture {
+        case generated
+        case view((Int, RubberBandCard) -> AnyView)
+        case images([Image])
+    }
 
     @State private var model = RubberBandModel()
     @State private var touching = false
@@ -69,15 +79,44 @@ public struct RubberBandCardHand: View {
     }
 
     public init(cards: [RubberBandCard], onOpen: @escaping (RubberBandCard) -> Void = { _ in }) {
+        self.cards = Self.resolved(cards)
+        self.onOpen = onOpen
+        self.picture = .generated
+        self.cardLabel = nil
+    }
+
+    /// Replaces each card’s generated picture. The hand is still five cards; titles stay on `cards`.
+    public init<Content: View>(cards: [RubberBandCard] = Self.samples,
+                               onOpen: @escaping (RubberBandCard) -> Void = { _ in },
+                               accessibilityLabel: ((RubberBandCard) -> String)? = nil,
+                               @ViewBuilder content: @escaping (RubberBandCard) -> Content) {
+        let resolved = Self.resolved(cards)
+        self.cards = resolved
+        self.onOpen = onOpen
+        self.cardLabel = accessibilityLabel
+        self.picture = .view { _, card in AnyView(content(card)) }
+    }
+
+    /// Images line up with the five cards. A missing image keeps that slot’s generated picture.
+    public init(cards: [RubberBandCard] = Self.samples,
+                images: [Image],
+                onOpen: @escaping (RubberBandCard) -> Void = { _ in },
+                accessibilityLabel: ((RubberBandCard) -> String)? = nil) {
+        self.cards = Self.resolved(cards)
+        self.onOpen = onOpen
+        self.picture = .images(images)
+        self.cardLabel = accessibilityLabel
+    }
+
+    private static func resolved(_ cards: [RubberBandCard]) -> [(copy: RubberBandCard, spec: RubberBandCardSpec)] {
         let provided = cards.isEmpty ? Self.samples : cards
-        self.cards = (0..<RubberBandLayout.count).map { i in
+        return (0..<RubberBandLayout.count).map { i in
             let spec = RubberBandCatalog.spec(i)
             let copy = i < provided.count
                 ? provided[i]
                 : RubberBandCard(title: spec.title, kicker: spec.kicker, detail: spec.detail)
             return (copy, spec)
         }
-        self.onOpen = onOpen
     }
 
     public var body: some View {
@@ -169,10 +208,10 @@ public struct RubberBandCardHand: View {
         let showingDetail = pose.flip >= 0.5
         return ZStack {
             if reduceMotion {
-                face(item).opacity(showingDetail ? 0 : 1)
+                face(item, index: index).opacity(showingDetail ? 0 : 1)
                 detail(item).opacity(showingDetail ? 1 : 0)
             } else {
-                face(item).opacity(showingDetail ? 0 : 1)
+                face(item, index: index).opacity(showingDetail ? 0 : 1)
                 detail(item)
                     .rotation3DEffect(.degrees(180), axis: (x: 0, y: 1, z: 0))
                     .opacity(showingDetail ? 1 : 0)
@@ -194,7 +233,7 @@ public struct RubberBandCardHand: View {
         .position(x: pose.center.x, y: pose.center.y)
         .shadow(color: .black.opacity(0.22 + 0.25 * min(pose.lift / 90, 1)), radius: 10 + pose.lift * 0.12, y: 10)
         .accessibilityElement(children: showingDetail ? .contain : .ignore)
-        .accessibilityLabel(showingDetail ? item.copy.title : "\(item.copy.title), card \(index + 1) of 5")
+        .accessibilityLabel(spokenLabel(item.copy, index: index, showingDetail: showingDetail))
         .accessibilityValue(showingDetail ? item.copy.detail : (model.focusIndex == index ? "Lifted" : "In the hand"))
         .accessibilityHint(showingDetail ? "Drag down or use Done to put it back." : "Drag up to open. Or use the Open action.")
         .accessibilityAddTraits(showingDetail ? .isModal : .isButton)
@@ -203,12 +242,17 @@ public struct RubberBandCardHand: View {
         .accessibilityHidden(model.openness > 0.5 && model.activeIndex != index)
     }
 
-    private func face(_ item: (copy: RubberBandCard, spec: RubberBandCardSpec)) -> some View {
+    private func spokenLabel(_ card: RubberBandCard, index: Int, showingDetail: Bool) -> String {
+        if let cardLabel { return cardLabel(card) }
+        return showingDetail ? card.title : "\(card.title), card \(index + 1) of 5"
+    }
+
+    private func face(_ item: (copy: RubberBandCard, spec: RubberBandCardSpec), index: Int) -> some View {
         let spec = item.spec
         return ZStack(alignment: .bottomLeading) {
             RoundedRectangle(cornerRadius: RubberBandLayout.cornerRadius, style: .continuous)
                 .fill(spec.paper.color)
-            marks(spec.marks)
+            pictureView(item, index: index)
                 .padding(.bottom, 46)
             LinearGradient(colors: [spec.ink.color.opacity(0.0), spec.ink.color.opacity(0.05)], startPoint: .top, endPoint: .bottom)
                 .clipShape(RoundedRectangle(cornerRadius: RubberBandLayout.cornerRadius, style: .continuous))
@@ -274,6 +318,29 @@ public struct RubberBandCardHand: View {
             RoundedRectangle(cornerRadius: RubberBandLayout.cornerRadius, style: .continuous)
                 .stroke(spec.ink.color.opacity(0.18), lineWidth: 1)
         )
+    }
+
+    @ViewBuilder
+    private func pictureView(_ item: (copy: RubberBandCard, spec: RubberBandCardSpec), index: Int) -> some View {
+        switch picture {
+        case .generated:
+            marks(item.spec.marks)
+        case .view(let make):
+            make(index, item.copy)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityHidden(true)
+        case .images(let images):
+            if images.indices.contains(index) {
+                images[index]
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
+                    .accessibilityHidden(true)
+            } else {
+                marks(item.spec.marks)
+            }
+        }
     }
 
     private func marks(_ marks: [RubberBandMark]) -> some View {

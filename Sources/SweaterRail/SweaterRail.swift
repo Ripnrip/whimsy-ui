@@ -59,11 +59,13 @@ public struct RailGarment: Identifiable, Hashable, Sendable {
 /// ```swift
 /// SweaterRail()                                    // five sample knits
 /// SweaterRail(garments: myKnits, brand: "Loop")
+/// SweaterRail { index in openGarment(index) }
 /// ```
 public struct SweaterRail: View {
     private let garments: [RailGarment]
     private let brand: String
     private let ticker: String
+    private let onSelect: (Int) -> Void
 
     @State private var engine: RailEngine
     @State private var isAnimating = false
@@ -82,10 +84,12 @@ public struct SweaterRail: View {
     static let stageHeight: CGFloat = 290
 
     public init(garments: [RailGarment] = RailGarment.samples, brand: String = "Knit & Rail",
-                ticker: String = "NEW KNITS DAILY  ✦  FREE RETURNS  ✦  SUBSCRIBE TO OUR NEWSLETTER  ✦  ") {
+                ticker: String = "NEW KNITS DAILY  ✦  FREE RETURNS  ✦  SUBSCRIBE TO OUR NEWSLETTER  ✦  ",
+                onSelect: @escaping (Int) -> Void = { _ in }) {
         self.garments = garments
         self.brand = brand
         self.ticker = ticker
+        self.onSelect = onSelect
         _engine = State(initialValue: RailEngine(count: garments.count))
     }
 
@@ -257,7 +261,7 @@ public struct SweaterRail: View {
             .onChanged { v in if selected == nil { setFinger(v.location.x) } }
             .onEnded { v in
                 let moved = hypot(v.translation.width, v.translation.height)
-                let tapped = moved < 8 ? engine.hoveredIndex : nil
+                let tapped = RailSelection.index(moved: Double(moved), hovered: engine.hoveredIndex, count: garments.count)
                 setFinger(nil)
                 if let tapped { select(tapped) }
             }
@@ -270,10 +274,12 @@ public struct SweaterRail: View {
     }
 
     private func select(_ i: Int) {
+        guard garments.indices.contains(i) else { return }
         lastSelected = i
         withAnimation(reduceMotion ? .easeInOut(duration: 0.25) : .spring(duration: 0.55, bounce: 0.18)) {
             selected = garments[i].id
         }
+        onSelect(i)
     }
 
     private func close() {

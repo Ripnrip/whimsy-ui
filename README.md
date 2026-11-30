@@ -100,6 +100,56 @@ import WhimsyGallery
 WhimsyGallery()   // NavigationStack listing every component with a live demo
 ```
 
+## Customization hooks
+
+These are additive. Existing call sites keep compiling, and the built-in pictures, copy and self-timed motion stay the defaults. Pass `accessibilityLabel` (or the front/back labels) when the content is yours so VoiceOver still has a name. Reduce Motion is unchanged.
+
+```swift
+// 1. PeelableSticker — emoji, a view, or an image
+PeelableSticker()
+PeelableSticker(accessibilityLabel: "Star") { Image("star").resizable().scaledToFit() }
+PeelableSticker(image: Image("star"), accessibilityLabel: "Star")
+
+// 2. TiltPhotoGrid, RubberBandCardHand, ScatterRegroupGrid — caller images or views
+TiltPhotoGrid(items: photos) { photo in Image(photo).resizable().scaledToFill() }
+TiltPhotoGrid(images: [Image("a"), Image("b")])
+RubberBandCardHand(cards: cards) { card in Image(card.title).resizable().scaledToFill() }
+RubberBandCardHand(images: photos)
+ScatterRegroupGrid(columns: 4, items: stickers) { sticker in Image(sticker).resizable().scaledToFill() }
+ScatterRegroupGrid(images: stickers)
+
+// 3. SweaterRail — selection callback, no-op by default
+SweaterRail { index in openGarment(index) }
+
+// 4. HoloFoilCard — art slot in addition to title and HP
+HoloFoilCard(title: "COMET FOX", hp: 90, accessibilityLabel: "Comet Fox") { creatureArt }
+
+// 5. DogEarPeelCard — custom front and back, invitation stays the default
+DogEarPeelCard(frontAccessibilityLabel: "Invitation", backAccessibilityLabel: "Note") {
+    InviteFront()
+} back: {
+    SecretNote()
+}
+
+// 6. GlassDropItem — public memberwise init; GlassPourCore is a product and is re-exported
+import GlassDropPourMenu
+let item = GlassDropItem(id: "pin", title: "Pin", symbol: "pin", destructive: false)
+
+// 7. CardToPillGlassMorph — external 0...1 progress; nil keeps the self-timed pill
+CardToPillGlassMorph(progress: $progress)
+
+// 8. FollowBlobHero — custom CTA, built-in buttons stay the default
+FollowBlobHero(headline: "Stick them.") { Button("Start") { begin() } }
+
+// 9. WhimsyCore — its own library product
+import WhimsyCore
+let point = Vec2(1, 2)
+let spring = WhimsySpring()
+var rng = SeededRandom(seed: 1)
+```
+
+`import GlassDropPourMenu` re-exports `GlassPourCore`, so `GlassDropItem` is visible without a second import. `import WhimsyCore` exposes `WhimsySpring`, `SeededRandom` and `Vec2` directly.
+
 ---
 
 ### 🫧 PopTherapy

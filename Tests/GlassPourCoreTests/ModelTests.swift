@@ -16,6 +16,17 @@ private func pump(_ model: inout GlassPourModel, seconds: Double) -> [GlassPourE
 }
 
 @Suite struct ModelTests {
+    @Test func clientsCanBuildItems() {
+        let member = GlassDropItem(id: "pin", title: "Pin", symbol: "pin", destructive: false)
+        #expect(member == GlassDropItem(id: "pin", title: "Pin", symbol: "pin", destructive: false))
+        #expect(member.id == "pin" && member.title == "Pin" && member.symbol == "pin" && member.destructive == false)
+        let named = GlassDropItem(title: "Pin", symbol: "pin")
+        #expect(named.id == "Pin" && named.destructive == false)
+        let custom = GlassDropItem(title: "Delete", symbol: "trash", destructive: true, id: "delete")
+        #expect(custom.id == "delete" && custom.destructive == true)
+        #expect(GlassDropItem.defaults.map(\.id) == ["share", "duplicate", "rename", "delete"])
+    }
+
     @Test func defaultsAndClamps() {
         let model = GlassPourModel()
         #expect(model.items.map(\.title) == ["Share", "Duplicate", "Rename", "Delete"])
