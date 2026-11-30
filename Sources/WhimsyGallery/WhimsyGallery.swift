@@ -55,6 +55,7 @@ import LouvreVentThermostat
 import BoltStreak
 import LiquidRepDial
 import HoloDepthDissolve
+import ComicPowButton
 
 /// A navigation list of all fifty-two components with a small live demo of each.
 /// Drop `WhimsyGallery()` into a scene to browse them.
@@ -88,7 +89,8 @@ public struct WhimsyGallery: View {
 }
 
 enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
-    case popTherapy, magneticBeads, eraserDelete, shutterReveal, aliveEyes, scatterRegroup, solarFlare, flyingButton, ringGallery, liquidCompass, sweaterRail, fontCollection, followBlob, moonPhase, clothPoster, tiltGrid, spinWatch, boutique, peelSticker, frostCard, holoFoilCard, oilPaintRestore, wiggleMatchSearch, pourOpenMenu, octoDoneChecklist, asciiNowPlaying, dogEarPeelCard, colorFigureGumball, channelFlipCard, contourInkLoader, shelfPull, starJar, holdToFanDock, tiltScatterRestore, neighborBouncePicker, rubberBandCardHand, crumpleToDelete, rippleToHide, velocityGlyphScatter, pinataReward, cardToPillGlassMorph, onAirLampToggle, reededGlassSyncHero, glassDropPourMenu, rotaryDialPasscode, grainBloomPlaceholder, koiNibblePond, gooMergeDrops, louvreVentThermostat, boltStreak, liquidRepDial, holoDepthDissolve
+    case popTherapy, magneticBeads, eraserDelete, shutterReveal, aliveEyes, scatterRegroup, solarFlare, flyingButton, ringGallery, liquidCompass, sweaterRail, fontCollection, followBlob, moonPhase, clothPoster, tiltGrid, spinWatch, boutique, peelSticker, frostCard, holoFoilCard, oilPaintRestore, wiggleMatchSearch, pourOpenMenu, octoDoneChecklist, asciiNowPlaying, dogEarPeelCard, colorFigureGumball, channelFlipCard, contourInkLoader, shelfPull, starJar, holdToFanDock, tiltScatterRestore, neighborBouncePicker, rubberBandCardHand, crumpleToDelete, rippleToHide, velocityGlyphScatter, pinataReward, cardToPillGlassMorph, onAirLampToggle, reededGlassSyncHero, glassDropPourMenu, rotaryDialPasscode, grainBloomPlaceholder, koiNibblePond, gooMergeDrops, louvreVentThermostat, boltStreak, liquidRepDial, comicPowButton, holoDepthDissolve
+  
     var id: String { rawValue }
 
     var title: String {
@@ -145,6 +147,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .boltStreak: "Bolt Streak"
         case .liquidRepDial: "Liquid Rep Dial"
         case .holoDepthDissolve: "Holo Depth Dissolve"
+        case .comicPowButton: "Comic Pow Button"
         }
     }
 
@@ -202,6 +205,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .boltStreak: "Zinc bolts that burn along the week"
         case .liquidRepDial: "A navy glass dial that fills with lime as you count reps"
         case .holoDepthDissolve: "A collage that liquifies into holographic fluid, then reforms"
+        case .comicPowButton: "A comic button that squashes, then bursts"
         }
     }
 
@@ -259,6 +263,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .boltStreak: "bolt.fill"
         case .liquidRepDial: "circle.circle"
         case .holoDepthDissolve: "camera.filters"
+        case .comicPowButton: "exclamationmark.bubble.fill"
         }
     }
 
@@ -316,6 +321,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .boltStreak: BoltStreakDemo()
         case .liquidRepDial: LiquidRepDialDemo()
         case .holoDepthDissolve: HoloDepthDissolveDemo()
+        case .comicPowButton: ComicPowButtonDemo()
         }
     }
 }
