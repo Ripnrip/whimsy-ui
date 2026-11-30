@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gift Coin Capsule</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f4efe6; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, demoAt, DEMO_STILLS, DEMO_DURATION, GiftCoinModel, sampleCoin,
+} from "./giftcoincapsule-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function rgb(channels, alpha = 1) {
+  const r = Math.round(channels[0] * 255);
+  const g = Math.round(channels[1] * 255);
+  const b = Math.round(channels[2] * 255);
+  return alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function round(c, x, y, w, h, r) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+}
+
+function star(c, radius) {
+  c.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const angle = -Math.PI / 2 + i * Math.PI / 5;
+    const arm = i % 2 === 0 ? radius : radius * 0.42;
+    const x = Math.cos(angle) * arm;
+    const y = Math.sin(angle) * arm;
+    if (i === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.closePath();
+}
+
+function drawCoin(c, coin) {
+  const r = TUNING.coinRadius;
+  c.save();
+  c.translate(coin.x, coin.y);
+  c.rotate(coin.rotation);
+  c.scale(Math.max(0.2, coin.foreshorten), 1);
+  c.beginPath();
+  c.arc(0, 0, r, 0, Math.PI * 2);
+  const fill = c.createRadialGradient(-4, -5, 1, 0, 0, r * 1.2);
+  fill.addColorStop(0, rgb(TUNING.goldBright));
+  fill.addColorStop(0.55, rgb(TUNING.gold));
+  fill.addColorStop(1, rgb(TUNING.goldDeep));
+  c.fillStyle = fill;
+  c.fill();
+  c.lineWidth = 2.2;
+  c.strokeStyle = rgb(TUNING.goldDeep);
+  c.stroke();
+  c.beginPath();
+  c.arc(0, 0, r - 3.2, 0, Math.PI * 2);
+  c.lineWidth = 1;
+  c.strokeStyle = rgb(TUNING.goldBright, 0.85);
+  c.stroke();
+  c.beginPath();
+  c.ellipse(-4, -6, 6, 3.2, -0.5, 0, Math.PI * 2);
+  c.fillStyle = "rgba(255,255,255,0.38)";
+  c.fill();
+  c.fillStyle = rgb(TUNING.goldDeep);
+  c.strokeStyle = rgb(TUNING.goldDeep);
+  c.lineWidth = 1.2;
+  if (coin.face === 0) {
+    c.beginPath();
+    c.moveTo(0, -7);
+    c.lineTo(5.5, -1);
+    c.lineTo(4, 6);
+    c.lineTo(-4, 6);
+    c.lineTo(-5.5, -1);
+    c.closePath();
+    c.fill();
+  } else if (coin.face === 1) {
+    c.beginPath();
+    c.arc(-2, 0, 6, 0.6, 5.6);
+    c.stroke();
+    c.beginPath();
+    c.arc(2, 0, 6, 3.8, 2.4);
+    c.stroke();
+  } else if (coin.face === 2) {
+    star(c, 7);
+    c.fill();
+  } else {
+    c.font = "700 11px Inter, 'DejaVu Sans', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(String(coin.value), 0, 0.5);
+  }
+  c.restore();
+}
+
+function drawRibbon(c, pose, flutter) {
+  const x = pose.center.x;
+  const y = pose.originY + 18;
+  c.save();
+  c.translate(x, y);
+  c.rotate(flutter * 0.08);
+  c.fillStyle = rgb(TUNING.ribbonRed);
+  c.beginPath();
+  c.ellipse(-10, 2, 12, 8, -0.5, 0, Math.PI * 2);
+  c.ellipse(10, 2, 12, 8, 0.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = rgb(TUNING.ribbonDeep);
+  c.beginPath();
+  c.arc(0, 3, 4.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = rgb(TUNING.ribbonRed);
+  c.beginPath();
+  c.moveTo(-3, 6);
+  c.lineTo(-12, 28);
+  c.lineTo(-4, 26);
+  c.lineTo(0, 8);
+  c.closePath();
+  c.moveTo(3, 6);
+  c.lineTo(14, 30);
+  c.lineTo(5, 24);
+  c.lineTo(0, 8);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+function drawScene(c, model) {
+  const ground = c.createLinearGradient(W / 2, 0, W / 2, H);
+  ground.addColorStop(0, rgb(TUNING.backgroundTop));
+  ground.addColorStop(1, rgb(TUNING.backgroundBottom));
+  c.fillStyle = ground;
+  c.fillRect(0, 0, W, H);
+
+  const pose = model.pose;
+  const x = pose.center.x - pose.width / 2;
+  const y = pose.center.y - pose.height / 2;
+  c.save();
+  c.filter = "blur(16px)";
+  c.fillStyle = rgb(TUNING.ink, 0.16 * Math.max(pose.capsuleOpacity, pose.cardOpacity * 0.7));
+  c.beginPath();
+  c.ellipse(pose.center.x, pose.center.y + pose.height * 0.48, pose.width * 0.38, 14, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+
+  c.save();
+  c.translate(pose.center.x, pose.center.y);
+  c.scale(pose.scaleX, 1);
+  c.translate(-pose.center.x, -pose.center.y);
+
+  if (pose.capsuleOpacity > 0.02) {
+    const glass = c.createLinearGradient(pose.center.x, y, pose.center.x, y + pose.height);
+    glass.addColorStop(0, rgb(TUNING.glassInner, 0.78 * pose.capsuleOpacity));
+    glass.addColorStop(0.45, rgb([1, 1, 1], 0.28 * pose.capsuleOpacity));
+    glass.addColorStop(1, rgb(TUNING.glassOuter, 0.42 * pose.capsuleOpacity));
+    round(c, x, y, pose.width, pose.height, pose.radius);
+    c.fillStyle = glass;
+    c.fill();
+    for (const coin of model.draws()) drawCoin(c, coin);
+
+    c.save();
+    round(c, x, y, pose.width, pose.height, pose.radius);
+    c.clip();
+    c.fillStyle = `rgba(255,255,255,${0.16 * pose.capsuleOpacity})`;
+    c.fillRect(x, y, pose.width, pose.height);
+    const sheen = c.createRadialGradient(pose.center.x - 18, y + 36, 4, pose.center.x - 10, y + 48, 70);
+    sheen.addColorStop(0, `rgba(255,255,255,${0.55 * pose.capsuleOpacity})`);
+    sheen.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = sheen;
+    c.beginPath();
+    c.ellipse(pose.center.x - 16, y + pose.height * 0.16, pose.width * 0.28, pose.height * 0.12, -0.4, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = rgb(TUNING.glassShade, 0.12 * pose.capsuleOpacity);
+    c.beginPath();
+    c.ellipse(pose.center.x + 14, pose.center.y + pose.height * 0.16, pose.width * 0.22, pose.height * 0.16, 0.3, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    round(c, x + 3, y + 3, pose.width - 6, pose.height - 6, Math.max(0, pose.radius - 3));
+    c.strokeStyle = rgb(TUNING.glassEdge, 0.45 * pose.capsuleOpacity);
+    c.lineWidth = 1.25;
+    c.stroke();
+    round(c, x, y, pose.width, pose.height, pose.radius);
+    c.strokeStyle = rgb(TUNING.glassEdge, 0.92 * pose.capsuleOpacity);
+    c.lineWidth = 2.25;
+    c.stroke();
+    c.strokeStyle = rgb(TUNING.glassShade, 0.4 * pose.capsuleOpacity);
+    c.lineWidth = 1;
+    c.stroke();
+
+    if (pose.lidWidth > 1.5) {
+      const capH = TUNING.capsuleWidth / 2;
+      const lidX = TUNING.capsuleCenter.x - pose.lidWidth / 2;
+      c.fillStyle = rgb(TUNING.glassInner, 0.82 * pose.capsuleOpacity);
+      c.strokeStyle = rgb(TUNING.glassShade, 0.7 * pose.capsuleOpacity);
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.ellipse(TUNING.capsuleCenter.x, TUNING.capsuleY + capH / 2, pose.lidWidth / 2, capH / 2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.ellipse(TUNING.capsuleCenter.x, TUNING.capsuleY + TUNING.capsuleHeight - capH / 2, pose.lidWidth / 2, capH / 2, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      void lidX;
+    }
+  }
+
+  if (pose.cardOpacity > 0.02) {
+    c.save();
+    c.globalAlpha = pose.cardOpacity;
+    round(c, x, y, pose.width, pose.height, pose.radius);
+    c.fillStyle = rgb(TUNING.card);
+    c.fill();
+    c.lineWidth = 1.6;
+    c.strokeStyle = rgb(TUNING.gold, 0.9);
+    c.stroke();
+    drawRibbon(c, pose, model.ribbon);
+    c.fillStyle = rgb(TUNING.cardInk);
+    c.font = "500 48px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(model.readout(), pose.center.x, pose.center.y + 4);
+    c.fillStyle = rgb(TUNING.muted);
+    c.font = "400 16px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+    c.fillText(model.recipient, pose.center.x, pose.center.y + 36);
+    c.fillStyle = rgb(TUNING.ribbonRed);
+    c.font = "600 12px Inter, 'DejaVu Sans', sans-serif";
+    c.fillText(`${TUNING.unlockPrefix} ${model.unlockLine()}`, pose.center.x, pose.center.y + 58);
+    c.restore();
+  }
+  c.restore();
+
+  const palette = [TUNING.ribbonRed, TUNING.gold, TUNING.cream, TUNING.navy];
+  for (const bit of model.confetti()) {
+    const index = Math.min(Math.max(Math.floor(bit.hue), 0), palette.length - 1);
+    c.save();
+    c.globalAlpha = Math.min(1, bit.life);
+    c.translate(bit.x, bit.y);
+    c.rotate(bit.rotation);
+    c.fillStyle = rgb(palette[index]);
+    c.fillRect(-bit.width / 2, -bit.height / 2, bit.width, bit.height);
+    c.restore();
+  }
+
+  c.fillStyle = rgb(TUNING.ink);
+  c.font = "500 22px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.letterSpacing = "6px";
+  c.fillText(TUNING.wordmark, W / 2, TUNING.wordmarkY);
+  c.letterSpacing = "2.4px";
+  c.fillStyle = rgb(TUNING.muted);
+  c.font = "600 12px Inter, 'DejaVu Sans', sans-serif";
+  c.fillText(TUNING.caption, W / 2, TUNING.captionY);
+  c.letterSpacing = "0px";
+  c.globalAlpha = 1 - pose.cardOpacity;
+  c.fillStyle = rgb(TUNING.ink);
+  c.font = "500 42px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+  c.fillText(model.readout(), W / 2, TUNING.totalY);
+  c.globalAlpha = 1;
+
+  drawButton(c, TUNING.addButton, TUNING.addLabel, false, model.canAdd);
+  drawButton(c, TUNING.giftButton, TUNING.giftLabel, true, model.canGift);
+}
+
+function drawButton(c, rect, title, filled, enabled) {
+  c.save();
+  c.globalAlpha = enabled ? 1 : 0.4;
+  c.beginPath();
+  c.roundRect(rect.x, rect.y, rect.width, rect.height, rect.height / 2);
+  c.fillStyle = filled ? rgb(TUNING.buttonGift) : rgb(TUNING.cream);
+  c.fill();
+  if (!filled) {
+    c.lineWidth = 1.5;
+    c.strokeStyle = rgb(TUNING.ink, 0.85);
+    c.stroke();
+  }
+  c.fillStyle = rgb(filled ? TUNING.buttonInk : TUNING.ink);
+  c.font = "600 17px Inter, 'DejaVu Sans', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(title, rect.x + rect.width / 2, rect.y + rect.height / 2 + 0.5);
+  c.restore();
+}
+
+function paintStage(model) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawScene(ctx, model);
+}
+
+if (!driven) {
+  const live = new GiftCoinModel();
+  let last = 0;
+  stage.addEventListener("pointerdown", (event) => {
+    const bounds = stage.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * W;
+    const y = ((event.clientY - bounds.top) / bounds.height) * H;
+    const hit = live.hit({ x, y });
+    if (hit === "add" && live.canAdd) live.addCoin(sampleCoin(live.coins().length));
+    if (hit === "gift" && live.canGift) live.gift();
+  });
+  const frame = (now) => {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    if (dt > 0) live.step(dt);
+    paintStage(live);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+window.renderAt = (time) => {
+  const model = demoAt(time);
+  paintStage(model);
+  return {
+    phase: model.phase,
+    coins: model.coins().length,
+    total: model.landedTotal,
+    seal: model.seal,
+    reduce: model.reduceMotion,
+  };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.fillStyle = "#efe8dc";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#3a3128";
+    sheetCtx.font = "600 12px Inter, 'DejaVu Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, demoAt(still.frame / 60));
+    sheetCtx.drawImage(snapshot, px, py + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#efe8dc";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>
