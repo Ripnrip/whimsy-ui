@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bend Bracket Nav</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f6f2ea; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import { TUNING, ARTICLE, demoAt, DEMO_STILLS, DEMO_DURATION } from "./bendbracket-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function rgb(channels, alpha = 1) {
+  const r = Math.round(channels[0] * 255);
+  const g = Math.round(channels[1] * 255);
+  const b = Math.round(channels[2] * 255);
+  return alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function mix(a, b, t) {
+  const u = Math.min(1, Math.max(0, t));
+  return [
+    a[0] + (b[0] - a[0]) * u,
+    a[1] + (b[1] - a[1]) * u,
+    a[2] + (b[2] - a[2]) * u,
+  ];
+}
+
+function wrap(c, text, width) {
+  const words = text.split(" ");
+  const lines = [];
+  let line = "";
+  words.forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (c.measureText(next).width > width && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+function strokePath(c, points) {
+  if (!points.length) return;
+  c.beginPath();
+  c.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i += 1) c.lineTo(points[i].x, points[i].y);
+}
+
+function drawScene(c, model) {
+  c.fillStyle = rgb(TUNING.paper);
+  c.fillRect(0, 0, W, H);
+  c.fillStyle = rgb(TUNING.rail);
+  c.fillRect(0, 0, TUNING.navWidth, H);
+
+  c.fillStyle = rgb(TUNING.ink);
+  c.font = "600 13px Inter, 'DejaVu Sans', sans-serif";
+  c.textAlign = "left";
+  c.textBaseline = "alphabetic";
+  c.fillText(TUNING.wordmark, 22, TUNING.wordmarkY);
+  c.fillStyle = rgb(TUNING.deckColor);
+  c.font = "400 13px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+  c.fillText(TUNING.deck, 22, TUNING.deckY);
+
+  c.fillStyle = rgb(TUNING.rule);
+  c.fillRect(TUNING.articleX - 8, TUNING.articleTop, 1, TUNING.articleHeight);
+
+  c.save();
+  c.beginPath();
+  c.rect(TUNING.articleX, TUNING.articleTop, W - TUNING.articleX - 12, TUNING.articleHeight);
+  c.clip();
+  ARTICLE.forEach((section, index) => {
+    const top = TUNING.articleTop + section.origin - model.scrollOffset;
+    if (top > TUNING.articleTop + TUNING.articleHeight || top + section.height < TUNING.articleTop) return;
+    c.save();
+    c.beginPath();
+    c.rect(TUNING.articleX, top, W - TUNING.articleX - 12, section.height);
+    c.clip();
+    const x = TUNING.articleX + TUNING.articleInset;
+    const width = W - x - 18;
+    c.fillStyle = rgb(TUNING.kicker);
+    c.font = "600 11px Inter, 'DejaVu Sans', sans-serif";
+    c.fillText(String(index + 1).padStart(2, "0"), x, top + 28);
+    c.fillStyle = rgb(TUNING.ink);
+    c.font = "400 26px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+    c.fillText(section.title, x, top + 58);
+    c.fillStyle = rgb(TUNING.body);
+    c.font = "400 15px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+    const lines = wrap(c, section.body, width);
+    lines.forEach((line, lineIndex) => {
+      c.fillText(line, x, top + 88 + lineIndex * 22);
+    });
+    c.restore();
+  });
+  c.restore();
+
+  model.strokes.forEach((pose) => {
+    const points = model.samplesFor(pose);
+    c.save();
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.globalAlpha = pose.opacity;
+    c.shadowColor = rgb(TUNING.line, 0.55);
+    c.shadowBlur = 8;
+    c.strokeStyle = rgb(TUNING.line, 0.35);
+    c.lineWidth = TUNING.stroke * 2.6;
+    strokePath(c, points);
+    c.stroke();
+    c.shadowBlur = 0;
+    c.strokeStyle = rgb(TUNING.line);
+    c.lineWidth = TUNING.stroke;
+    strokePath(c, points);
+    c.stroke();
+    c.restore();
+  });
+
+  c.fillStyle = rgb(TUNING.kicker);
+  c.font = "600 11px Inter, 'DejaVu Sans', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(TUNING.contentsLabel, TUNING.navWidth / 2, TUNING.contentsY);
+
+  model.items.forEach((title, index) => {
+    const weight = model.emphasis(index);
+    c.fillStyle = rgb(mix(TUNING.titleDim, TUNING.titleActive, weight));
+    c.font = `${weight > 0.65 ? 600 : 500} 16px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif`;
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    c.fillText(title, TUNING.titleRestX + model.slide(index), rowY(index));
+  });
+}
+
+function rowY(index) {
+  return TUNING.firstRowCenter + index * TUNING.rowPitch;
+}
+
+function paintStage(model) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawScene(ctx, model);
+}
+
+if (!driven) {
+  const live = demoAt(0);
+  let last = 0;
+  const titles = live.items;
+  stage.addEventListener("pointerdown", (event) => {
+    const bounds = stage.getBoundingClientRect();
+    const y = ((event.clientY - bounds.top) / bounds.height) * H;
+    let nearest = 0;
+    let best = Infinity;
+    titles.forEach((_, index) => {
+      const distance = Math.abs(y - rowY(index));
+      if (distance < best) {
+        best = distance;
+        nearest = index;
+      }
+    });
+    if (best < TUNING.rowPitch * 0.65) live.select(nearest);
+  });
+  const frame = (now) => {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    if (dt > 0) live.step(dt);
+    paintStage(live);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+window.renderAt = (time) => {
+  const model = demoAt(time);
+  paintStage(model);
+  return {
+    selection: model.selection,
+    center: model.center,
+    halfWidth: model.halfWidth,
+    reduce: model.reduceMotion,
+  };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.fillStyle = "#10151f";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const x = gap + col * (panelW + gap);
+    const y = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#d7e4f8";
+    sheetCtx.font = "600 12px Inter, 'DejaVu Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, x, y + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, demoAt(still.frame / 60));
+    sheetCtx.drawImage(snapshot, x, y + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#10151f";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>
