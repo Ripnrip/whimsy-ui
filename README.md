@@ -70,6 +70,8 @@ iOS 17+ / macOS 14+, Swift tools 6.0 (Swift 6 language mode).
 > recordings. The FontCollection GIF also substitutes look-alike web fonts (e.g. Playfair
 > Display for Didot, Libre Baskerville for Baskerville) for Apple's built-in families.
 
+Standalone web experiments, separate from the SwiftUI components and the `webports/` parity ports, live in [weblabs/](weblabs/README.md).
+
 ## Install (Swift Package Manager)
 
 In Xcode: **File ▸ Add Package Dependencies…**, enter this repository's URL, and add the
