@@ -1,0 +1,190 @@
+:root {
+  --bg: #000000;
+  --ink: #f4f7fb;
+  --muted: rgba(244, 247, 251, 0.72);
+  --neon: rgb(255 43 214);
+  --neon-2: rgb(58 255 241);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+body {
+  font-family: Inter, "Noto Sans", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+button, input { font: inherit; color: inherit; }
+
+#field {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #000;
+  cursor: crosshair;
+}
+
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(22px, env(safe-area-inset-top)) 22px max(18px, env(safe-area-inset-bottom));
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0) 28%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.62) 42%, rgba(0, 0, 0, 0.2));
+}
+
+#gate[hidden],
+#hud[hidden] { display: none !important; }
+
+.kicker, .legend, .hint, #palette-btn, .actions button, #live {
+  font-family: "JetBrains Mono", "Noto Sans Mono", ui-monospace, monospace;
+}
+
+.kicker {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--neon);
+}
+
+.gate-copy {
+  width: min(640px, 100%);
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(46px, 11vw, 92px);
+  font-weight: 560;
+  letter-spacing: -0.055em;
+  line-height: 0.88;
+}
+
+#lede {
+  max-width: 28rem;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.actions button, #palette-btn {
+  appearance: none;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--neon) 78%, white);
+  background: transparent;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.actions button:hover,
+.actions button:focus-visible,
+#palette-btn:hover,
+#palette-btn:focus-visible {
+  background: var(--neon);
+  color: #07060a;
+  outline: 2px solid var(--neon-2);
+  outline-offset: 3px;
+}
+
+.legend, .hint {
+  margin: 0;
+  max-width: 38rem;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+}
+
+#hud {
+  position: fixed;
+  z-index: 4;
+  left: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100% - 32px));
+}
+
+#hud::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -16px;
+  right: -24px;
+  bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
+  height: calc(100% + 56px);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 35%, rgba(0, 0, 0, 0));
+  pointer-events: none;
+}
+
+#live {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+#palette-btn { justify-self: start; }
+
+body.is-holding .hint::after {
+  content: "  ·  rush";
+  color: var(--neon);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.noscript {
+  position: fixed;
+  inset: auto 16px 16px 16px;
+  z-index: 6;
+}
+
+@media (min-width: 840px) {
+  .actions { flex-direction: row; }
+  .actions button { min-width: 240px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .actions button, #palette-btn { transition: none; }
+}

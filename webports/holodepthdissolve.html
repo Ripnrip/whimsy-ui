@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Holo Depth Dissolve</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0c14; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, tiles, sample, demoAt, DEMO_STILLS, DEMO_DURATION, HoloDepthModel, readoutOf,
+} from "./holodepthdissolve-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+const cardW = TUNING.cardWidth;
+const cardH = TUNING.cardHeight;
+const collageA = paintCollage(0);
+const collageB = paintCollage(1);
+const pixelsA = collageA.getContext("2d").getImageData(0, 0, cardW, cardH);
+const pixelsB = collageB.getContext("2d").getImageData(0, 0, cardW, cardH);
+const warped = document.createElement("canvas");
+warped.width = cardW;
+warped.height = cardH;
+const warpCtx = warped.getContext("2d");
+const depthGrid = new Float64Array(cardW * cardH);
+for (let y = 0; y < cardH; y += 1) {
+  const v = (y + 0.5) / cardH;
+  for (let x = 0; x < cardW; x += 1) {
+    const u = (x + 0.5) / cardW;
+    depthGrid[y * cardW + x] = sample(u, v, 0, 0, TUNING.defaultSeed).depth;
+  }
+}
+
+function rgb(channels, alpha = 1) {
+  const r = Math.round(channels[0] * 255);
+  const g = Math.round(channels[1] * 255);
+  const b = Math.round(channels[2] * 255);
+  return alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function paintCollage(slot) {
+  const canvas = document.createElement("canvas");
+  canvas.width = cardW;
+  canvas.height = cardH;
+  const g = canvas.getContext("2d");
+  g.fillStyle = rgb(TUNING.paper);
+  g.fillRect(0, 0, cardW, cardH);
+  for (const tile of tiles(slot)) {
+    g.fillStyle = rgb(tile.color);
+    if (tile.kind === 0) {
+      g.fillRect(tile.x * cardW, tile.y * cardH, tile.w * cardW, tile.h * cardH);
+    } else {
+      g.beginPath();
+      g.ellipse(tile.x * cardW, tile.y * cardH, tile.w * cardW, tile.h * cardH, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  return canvas;
+}
+
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+
+function mixByte(a, b, t) {
+  return a * (1 - t) + b * t;
+}
+
+function warpCard(model) {
+  if (model.reduceMotion) {
+    warpCtx.clearRect(0, 0, cardW, cardH);
+    warpCtx.globalAlpha = 1 - model.progress;
+    warpCtx.drawImage(collageA, 0, 0);
+    warpCtx.globalAlpha = model.progress;
+    warpCtx.drawImage(collageB, 0, 0);
+    warpCtx.globalAlpha = 1;
+    return;
+  }
+  const out = warpCtx.createImageData(cardW, cardH);
+  const A = pixelsA.data;
+  const B = pixelsB.data;
+  const O = out.data;
+  const progress = model.progress;
+  const time = model.time;
+  const seed = model.seed;
+  for (let y = 0; y < cardH; y += 1) {
+    const v = (y + 0.5) / cardH;
+    for (let x = 0; x < cardW; x += 1) {
+      const u = (x + 0.5) / cardW;
+      const depth = depthGrid[y * cardW + x];
+      const field = sample(u, v, progress, time, seed, { width: 1, height: 1, samples: [depth] }, false);
+      let su = u - field.offset.x;
+      let sv = v - field.offset.y;
+      if (su < 0) su = 0;
+      else if (su > 0.999) su = 0.999;
+      if (sv < 0) sv = 0;
+      else if (sv > 0.999) sv = 0.999;
+      const sx = Math.min(cardW - 1, (su * cardW) | 0);
+      const sy = Math.min(cardH - 1, (sv * cardH) | 0);
+      const i = (sy * cardW + sx) * 4;
+      const o = (y * cardW + x) * 4;
+      const t = field.sourceB;
+      const photo = field.photo;
+      const film = field.filmMix;
+      O[o] = mixByte(A[i], B[i], t) * photo + field.film[0] * 255 * film;
+      O[o + 1] = mixByte(A[i + 1], B[i + 1], t) * photo + field.film[1] * 255 * film;
+      O[o + 2] = mixByte(A[i + 2], B[i + 2], t) * photo + field.film[2] * 255 * film;
+      O[o + 3] = 255;
+    }
+  }
+  warpCtx.putImageData(out, 0, 0);
+}
+
+function drawScene(c, model) {
+  const ground = c.createLinearGradient(W / 2, 0, W / 2, H);
+  ground.addColorStop(0, rgb(TUNING.backgroundTop));
+  ground.addColorStop(1, rgb(TUNING.backgroundBottom));
+  c.fillStyle = ground;
+  c.fillRect(0, 0, W, H);
+
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.45)";
+  c.shadowBlur = 28;
+  c.shadowOffsetY = 16;
+  roundRect(c, TUNING.cardX, TUNING.cardY, cardW, cardH, TUNING.cardCorner);
+  c.fillStyle = rgb(TUNING.paper);
+  c.fill();
+  c.restore();
+
+  warpCard(model);
+  c.save();
+  roundRect(c, TUNING.cardX, TUNING.cardY, cardW, cardH, TUNING.cardCorner);
+  c.clip();
+  c.drawImage(warped, TUNING.cardX, TUNING.cardY, cardW, cardH);
+  c.restore();
+
+  c.fillStyle = rgb(TUNING.track, 0.16);
+  roundRect(c, TUNING.cardX, TUNING.trackY, cardW, TUNING.trackHeight, 1.5);
+  c.fill();
+  c.fillStyle = rgb(TUNING.trackFill);
+  roundRect(c, TUNING.cardX, TUNING.trackY, cardW * model.progress, TUNING.trackHeight, 1.5);
+  c.fill();
+
+  c.fillStyle = rgb(TUNING.ink);
+  c.font = "500 34px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.letterSpacing = "8px";
+  c.fillText(TUNING.wordmark, W / 2, TUNING.wordmarkY);
+  c.letterSpacing = "4px";
+  c.fillStyle = rgb(TUNING.captionColor);
+  c.font = "600 13px Inter, 'DejaVu Sans', sans-serif";
+  c.fillText(TUNING.caption, W / 2, TUNING.captionY);
+  c.letterSpacing = "2.4px";
+  c.font = "600 11px Inter, 'DejaVu Sans', sans-serif";
+  c.fillText(TUNING.hint, W / 2, TUNING.hintY);
+  c.letterSpacing = "0px";
+  c.fillStyle = rgb(TUNING.ink);
+  c.font = "500 28px 'Iowan Old Style', Palatino, 'DejaVu Serif', serif";
+  c.fillText(readoutOf(model), W / 2, TUNING.readoutY);
+}
+
+function paintStage(model) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawScene(ctx, model);
+}
+
+if (!driven) {
+  const live = new HoloDepthModel({ progress: 0, playing: true });
+  let last = 0;
+  let origin = null;
+  let originX = 0;
+  stage.addEventListener("pointerdown", (event) => {
+    const bounds = stage.getBoundingClientRect();
+    originX = event.clientX;
+    origin = live.progress;
+    live.scrub(origin);
+    stage.setPointerCapture(event.pointerId);
+    bounds;
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (origin === null) return;
+    const bounds = stage.getBoundingClientRect();
+    const dx = ((event.clientX - originX) / bounds.width) * W;
+    live.scrub(origin + dx / cardW);
+  });
+  const release = () => {
+    if (origin === null) return;
+    origin = null;
+    live.endScrub();
+  };
+  stage.addEventListener("pointerup", release);
+  stage.addEventListener("pointercancel", release);
+  const frame = (now) => {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    if (dt > 0) live.step(dt);
+    paintStage(live);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+window.renderAt = (time) => {
+  const model = demoAt(time);
+  paintStage(model);
+  return {
+    progress: model.progress,
+    readout: readoutOf(model),
+    reduce: model.reduceMotion,
+  };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 4;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.fillStyle = "#12121a";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const x = gap + col * (panelW + gap);
+    const y = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#d5dbe6";
+    sheetCtx.font = "600 12px Inter, 'DejaVu Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, x, y + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, demoAt(still.frame / 60));
+    sheetCtx.drawImage(snapshot, x, y + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#12121a";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>

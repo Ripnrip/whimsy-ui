@@ -1,6 +1,6 @@
 # 53 — GiftCoinCapsule tools
 
-Component 53, appended after LiquidRepDial. Main has fifty-one components, so the README count word is Fifty-two. The gallery number is reconciled at merge.
+Gallery component 55 (filename kept as 53, the number this PR originally claimed).
 
 ## Core tests (Linux)
 

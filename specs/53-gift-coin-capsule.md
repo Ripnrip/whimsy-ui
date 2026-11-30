@@ -1,6 +1,6 @@
 # 53 — GiftCoinCapsule
 
-Component 53. Main has the fifty-one merged components. Parallel component PRs are still open, so this registration is appended and the README count word is Fifty-two (main plus this component). The gallery number is reconciled at merge.
+Gallery component 55 (filename kept as 53, the number this PR originally claimed).
 
 ## API
 
