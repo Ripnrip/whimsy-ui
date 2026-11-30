@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// The Metal shaders (PopTherapy, GrainyRingGallery, LiquidMetalCompass, ClothPoster, HoloFoilCard, OilPaintRestore, ChannelFlipCard, RippleToHide, KoiNibblePond, GooMergeDrops, LouvreVentThermostat, LiquidRepDial, ComicPowButton) are compiled by Xcode into each module's
+// The Metal shaders (PopTherapy, GrainyRingGallery, LiquidMetalCompass, ClothPoster, HoloFoilCard, OilPaintRestore, ChannelFlipCard, RippleToHide, KoiNibblePond, GooMergeDrops, LouvreVentThermostat, LiquidRepDial, ComicPowButton, HoloDepthDissolve) are compiled by Xcode into each module's
 // default.metallib. SwiftPM on Linux/Windows has no Metal compiler, so the resources are
 // skipped there (the SwiftUI targets compile to empty modules on those platforms anyway).
 #if os(Linux) || os(Windows)
@@ -123,6 +123,8 @@ let package = Package(
         .library(name: "BoltStreakCore", targets: ["BoltStreakCore"]),
         .library(name: "LiquidRepDial", targets: ["LiquidRepDial"]),
         .library(name: "LiquidRepDialCore", targets: ["LiquidRepDialCore"]),
+        .library(name: "HoloDepthDissolve", targets: ["HoloDepthDissolve"]),
+        .library(name: "HoloDepthDissolveCore", targets: ["HoloDepthDissolveCore"]),
         .library(name: "ComicPowButton", targets: ["ComicPowButton"]),
         .library(name: "ComicPowCore", targets: ["ComicPowCore"]),
         // A demo gallery listing every component.
@@ -294,6 +296,8 @@ let package = Package(
         .target(name: "LiquidRepDial", dependencies: ["LiquidRepDialCore"],
                 exclude: metalExclude, resources: metalResources),
 
+        .target(name: "HoloDepthDissolveCore", dependencies: ["WhimsyCore"]),
+        .target(name: "HoloDepthDissolve", dependencies: ["HoloDepthDissolveCore"],
         .target(name: "ComicPowCore", dependencies: ["WhimsyCore"]),
         .target(name: "ComicPowButton", dependencies: ["ComicPowCore"],
                 exclude: metalExclude, resources: metalResources),
@@ -306,6 +310,7 @@ let package = Package(
             "LouvreVentThermostat",
             "BoltStreak",
             "LiquidRepDial",
+            "HoloDepthDissolve",
             "ComicPowButton",
         ]),
 
@@ -369,6 +374,7 @@ let package = Package(
                     exclude: ["Fixtures"]),
         .testTarget(name: "LiquidRepCoreTests", dependencies: ["LiquidRepDialCore"],
                     exclude: ["Fixtures"]),
+        .testTarget(name: "HoloDepthCoreTests", dependencies: ["HoloDepthDissolveCore"],
         .testTarget(name: "ComicPowCoreTests", dependencies: ["ComicPowCore"],
                     exclude: ["Fixtures"]),
     ]
