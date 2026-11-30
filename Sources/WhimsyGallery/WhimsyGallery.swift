@@ -56,8 +56,9 @@ import BoltStreak
 import LiquidRepDial
 import HoloDepthDissolve
 import ComicPowButton
+import BendBracketNav
 
-/// A navigation list of all fifty-two components with a small live demo of each.
+/// A navigation list of all fifty-four components with a small live demo of each.
 /// Drop `WhimsyGallery()` into a scene to browse them.
 public struct WhimsyGallery: View {
     public init() {}
@@ -89,7 +90,7 @@ public struct WhimsyGallery: View {
 }
 
 enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
-    case popTherapy, magneticBeads, eraserDelete, shutterReveal, aliveEyes, scatterRegroup, solarFlare, flyingButton, ringGallery, liquidCompass, sweaterRail, fontCollection, followBlob, moonPhase, clothPoster, tiltGrid, spinWatch, boutique, peelSticker, frostCard, holoFoilCard, oilPaintRestore, wiggleMatchSearch, pourOpenMenu, octoDoneChecklist, asciiNowPlaying, dogEarPeelCard, colorFigureGumball, channelFlipCard, contourInkLoader, shelfPull, starJar, holdToFanDock, tiltScatterRestore, neighborBouncePicker, rubberBandCardHand, crumpleToDelete, rippleToHide, velocityGlyphScatter, pinataReward, cardToPillGlassMorph, onAirLampToggle, reededGlassSyncHero, glassDropPourMenu, rotaryDialPasscode, grainBloomPlaceholder, koiNibblePond, gooMergeDrops, louvreVentThermostat, boltStreak, liquidRepDial, comicPowButton, holoDepthDissolve
+    case popTherapy, magneticBeads, eraserDelete, shutterReveal, aliveEyes, scatterRegroup, solarFlare, flyingButton, ringGallery, liquidCompass, sweaterRail, fontCollection, followBlob, moonPhase, clothPoster, tiltGrid, spinWatch, boutique, peelSticker, frostCard, holoFoilCard, oilPaintRestore, wiggleMatchSearch, pourOpenMenu, octoDoneChecklist, asciiNowPlaying, dogEarPeelCard, colorFigureGumball, channelFlipCard, contourInkLoader, shelfPull, starJar, holdToFanDock, tiltScatterRestore, neighborBouncePicker, rubberBandCardHand, crumpleToDelete, rippleToHide, velocityGlyphScatter, pinataReward, cardToPillGlassMorph, onAirLampToggle, reededGlassSyncHero, glassDropPourMenu, rotaryDialPasscode, grainBloomPlaceholder, koiNibblePond, gooMergeDrops, louvreVentThermostat, boltStreak, liquidRepDial, comicPowButton, holoDepthDissolve, bendBracketNav
   
     var id: String { rawValue }
 
@@ -148,6 +149,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .liquidRepDial: "Liquid Rep Dial"
         case .holoDepthDissolve: "Holo Depth Dissolve"
         case .comicPowButton: "Comic Pow Button"
+        case .bendBracketNav: "Bend Bracket Nav"
         }
     }
 
@@ -206,6 +208,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .liquidRepDial: "A navy glass dial that fills with lime as you count reps"
         case .holoDepthDissolve: "A collage that liquifies into holographic fluid, then reforms"
         case .comicPowButton: "A comic button that squashes, then bursts"
+        case .bendBracketNav: "A contents line that bends into a bracket around the active section"
         }
     }
 
@@ -264,6 +267,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .liquidRepDial: "circle.circle"
         case .holoDepthDissolve: "camera.filters"
         case .comicPowButton: "exclamationmark.bubble.fill"
+        case .bendBracketNav: "list.bullet.indent"
         }
     }
 
@@ -322,6 +326,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .liquidRepDial: LiquidRepDialDemo()
         case .holoDepthDissolve: HoloDepthDissolveDemo()
         case .comicPowButton: ComicPowButtonDemo()
+        case .bendBracketNav: BendBracketNavDemo()
         }
     }
 }
