@@ -545,6 +545,7 @@ function LottiePreview({ entry, settings, runId, thumbnail }: { entry: Component
         loop
         speed={settings.speed}
         aria-label={`${entry.name} Lottie animation`}
+        suppressHydrationWarning
       />
       {!thumbnail && <span className="font-mono text-[10px] tracking-[0.14em]" style={{ color: "var(--preview-muted)" }}>LOCAL JSON · LOTTIE PLAYER</span>}
     </div>

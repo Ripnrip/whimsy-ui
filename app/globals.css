@@ -29,6 +29,9 @@
   --studio-coral: #ff9b83;
   --studio-violet: #c4b5fd;
   --studio-amber: #f5cf70;
+  --stage: #101512;
+  --stage-panel: #18201b;
+  --stage-foreground: #eef3e8;
 }
 
 .dark {
@@ -73,6 +76,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-stage: var(--stage);
+  --color-stage-panel: var(--stage-panel);
+  --color-stage-foreground: var(--stage-foreground);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-sm: calc(var(--radius) - 4px);

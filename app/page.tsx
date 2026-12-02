@@ -1,5 +1,5 @@
-import { Showcase } from "@/components/showcase";
+import { Exhibition } from "@/components/exhibit/exhibition";
 
-export default function HomePage() {
-  return <Showcase />;
+export default function Page() {
+  return <Exhibition />;
 }
