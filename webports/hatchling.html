@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hatchling Theme Morph</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f3e4d8; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, SAMPLES, HatchlingModel, demoAt, reduceStill, DEMO_STILLS, DEMO_DURATION, placed,
+} from "./hatchling-core.mjs";
+
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+ctx.setTransform(2, 0, 0, 2, 0, 0);
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function css(color, alpha = 1) {
+  const r = Math.round(color.red * 255);
+  const g = Math.round(color.green * 255);
+  const b = Math.round(color.blue * 255);
+  return alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+}
+
+function poly(c, points) {
+  c.beginPath();
+  points.forEach((point, index) => {
+    if (index === 0) c.moveTo(point.x, point.y);
+    else c.lineTo(point.x, point.y);
+  });
+  c.closePath();
+}
+
+function drawShard(c, shard) {
+  const points = placed(TUNING.shardLocal, { x: shard.x, y: shard.y }, shard.rotation, shard.size);
+  c.save();
+  c.shadowColor = "rgba(80, 40, 30, 0.16)";
+  c.shadowBlur = 8;
+  c.shadowOffsetY = 4;
+  poly(c, points);
+  c.fillStyle = css(shard.color);
+  c.fill();
+  c.shadowColor = "transparent";
+  c.lineWidth = 1.6;
+  c.strokeStyle = css(TUNING.shellShade, 0.85);
+  c.stroke();
+  c.restore();
+}
+
+function drawGem(c, gem, shape, scale, opacity) {
+  if (opacity <= 0.01) return;
+  c.save();
+  c.globalAlpha = opacity;
+  c.shadowColor = "rgba(40, 30, 60, 0.18)";
+  c.shadowBlur = 10;
+  c.shadowOffsetY = 5;
+  if (shape === 3) {
+    const radius = gem.size * scale * 0.72;
+    c.beginPath();
+    c.arc(gem.x, gem.y, radius, 0, Math.PI * 2);
+    const fill = c.createRadialGradient(gem.x - radius * 0.3, gem.y - radius * 0.35, 1, gem.x, gem.y, radius);
+    fill.addColorStop(0, "rgba(255,255,255,0.85)");
+    fill.addColorStop(0.45, css(gem.tint));
+    fill.addColorStop(1, css(gem.tint));
+    c.fillStyle = fill;
+    c.fill();
+    c.shadowColor = "transparent";
+    c.lineWidth = 1.6;
+    c.strokeStyle = "rgba(255,255,255,0.75)";
+    c.stroke();
+  } else {
+    const local = shape === 1 ? TUNING.droplet : shape === 2 ? TUNING.spike : TUNING.crystal;
+    const points = placed(local, { x: gem.x, y: gem.y }, gem.rotation, gem.size * scale);
+    poly(c, points);
+    c.fillStyle = css(gem.tint);
+    c.fill();
+    c.shadowColor = "transparent";
+    c.lineWidth = 1.6;
+    c.strokeStyle = "rgba(255,255,255,0.78)";
+    c.stroke();
+    c.beginPath();
+    c.ellipse(gem.x - gem.size * 0.12, gem.y - gem.size * 0.28, gem.size * 0.16, gem.size * 0.08, -0.4, 0, Math.PI * 2);
+    c.fillStyle = "rgba(255,255,255,0.55)";
+    c.fill();
+  }
+  c.restore();
+}
+
+function drawPieces(c, frame, far) {
+  for (const shard of frame.shards) {
+    if ((shard.depth >= TUNING.farDepth) === far) drawShard(c, shard);
+  }
+  for (const gem of frame.gems) {
+    if ((gem.depth >= TUNING.farDepth) !== far) continue;
+    if (gem.crossfade) {
+      drawGem(c, gem, gem.outgoingShape, gem.scale, gem.outgoingOpacity);
+      drawGem(c, gem, gem.incomingShape, gem.scale, gem.incomingOpacity);
+    } else {
+      drawGem(c, gem, gem.shape, gem.scale, 1);
+    }
+  }
+}
+
+function drawEgg(c, frame) {
+  const egg = frame.egg;
+  c.save();
+  c.fillStyle = "rgba(40, 24, 20, 0.12)";
+  c.beginPath();
+  c.ellipse(egg.center.x - frame.tilt.x * 0.08, egg.center.y + TUNING.shadowOffsetY + TUNING.eggRadiusY * 0.72, TUNING.eggRadiusX * 0.78, 14, 0, 0, Math.PI * 2);
+  c.fill();
+  const shell = c.createRadialGradient(
+    egg.center.x + egg.highlight.x, egg.center.y + egg.highlight.y, 8,
+    egg.center.x, egg.center.y, TUNING.eggRadiusY
+  );
+  shell.addColorStop(0, "#fffdf8");
+  shell.addColorStop(0.45, css(egg.shell));
+  shell.addColorStop(1, css(egg.shade));
+  c.beginPath();
+  c.ellipse(egg.center.x, egg.center.y, TUNING.eggRadiusX, TUNING.eggRadiusY, 0, 0, Math.PI * 2);
+  c.fillStyle = shell;
+  c.fill();
+  c.lineWidth = 3;
+  c.strokeStyle = css(egg.shade);
+  c.stroke();
+  c.beginPath();
+  c.ellipse(egg.center.x + egg.highlight.x, egg.center.y + egg.highlight.y, 27, 14, -0.4, 0, Math.PI * 2);
+  c.fillStyle = "rgba(255,255,255,0.38)";
+  c.fill();
+  c.beginPath();
+  egg.crack.forEach((point, index) => {
+    if (index === 0) c.moveTo(point.x, point.y);
+    else c.lineTo(point.x, point.y);
+  });
+  c.lineWidth = 4;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.strokeStyle = css(egg.shade);
+  c.stroke();
+  c.restore();
+}
+
+function drawCreature(c, pose) {
+  c.save();
+  c.translate(pose.center.x, pose.center.y);
+  c.scale(pose.scaleX, pose.scaleY);
+  const wing = (sign) => {
+    c.save();
+    c.translate(sign * TUNING.wingOffsetX, TUNING.wingOffsetY);
+    c.rotate(sign * (-TUNING.wingRest) + sign * pose.wing);
+    c.beginPath();
+    c.ellipse(0, 0, TUNING.wingRX, TUNING.wingRY, 0, 0, Math.PI * 2);
+    c.fillStyle = css(pose.accent, 0.92);
+    c.fill();
+    c.restore();
+  };
+  wing(-1);
+  wing(1);
+  const horn = (points) => {
+    c.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) c.moveTo(point.x, point.y);
+      else c.lineTo(point.x, point.y);
+    });
+    c.closePath();
+    c.fillStyle = css(pose.accent);
+    c.fill();
+  };
+  horn(TUNING.hornLeft);
+  horn(TUNING.hornRight);
+  const body = c.createRadialGradient(-16, -20, 6, 0, 6, TUNING.bodyRY + 8);
+  body.addColorStop(0, "#fffaf6");
+  body.addColorStop(0.35, css(pose.body));
+  body.addColorStop(1, css(pose.accent));
+  c.beginPath();
+  c.ellipse(0, 0, TUNING.bodyRX, TUNING.bodyRY, 0, 0, Math.PI * 2);
+  c.fillStyle = body;
+  c.fill();
+  c.beginPath();
+  c.ellipse(0, TUNING.bellyOffsetY, TUNING.bellyRX, TUNING.bellyRY, 0, 0, Math.PI * 2);
+  c.fillStyle = css(pose.belly);
+  c.fill();
+  c.fillStyle = css(pose.accent, 0.45);
+  c.beginPath();
+  c.ellipse(-TUNING.cheekOffsetX, TUNING.cheekOffsetY, TUNING.cheekRadius, TUNING.cheekRadius * 0.8, 0, 0, Math.PI * 2);
+  c.fill();
+  c.beginPath();
+  c.ellipse(TUNING.cheekOffsetX, TUNING.cheekOffsetY, TUNING.cheekRadius, TUNING.cheekRadius * 0.8, 0, 0, Math.PI * 2);
+  c.fill();
+  const open = Math.max(TUNING.blinkClosedScale, 1 - pose.blink);
+  const eye = (sign) => {
+    c.save();
+    c.translate(sign * TUNING.eyeOffsetX, TUNING.eyeOffsetY);
+    c.scale(1, open);
+    c.beginPath();
+    c.arc(0, 0, TUNING.eyeRadius, 0, Math.PI * 2);
+    c.fillStyle = css(TUNING.eyeWhite);
+    c.fill();
+    c.beginPath();
+    c.arc(TUNING.pupilNudge, TUNING.pupilNudge, TUNING.pupilRadius, 0, Math.PI * 2);
+    c.fillStyle = css(TUNING.ink);
+    c.fill();
+    if (pose.blink < 0.85) {
+      c.beginPath();
+      c.arc(-1.5, -2, 1.6, 0, Math.PI * 2);
+      c.fillStyle = "white";
+      c.fill();
+    }
+    c.restore();
+  };
+  eye(-1);
+  eye(1);
+  c.beginPath();
+  c.moveTo(TUNING.smileStart.x, TUNING.smileStart.y);
+  c.quadraticCurveTo(TUNING.smileControl.x, TUNING.smileControl.y, TUNING.smileEnd.x, TUNING.smileEnd.y);
+  c.strokeStyle = css(TUNING.ink);
+  c.lineWidth = 2.4;
+  c.lineCap = "round";
+  c.stroke();
+  c.restore();
+}
+
+function drawWords(c, frame) {
+  c.save();
+  c.font = "800 84px Inter, 'Noto Sans Display', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  for (const word of frame.words) {
+    if (word.opacity < 0.01) continue;
+    c.globalAlpha = word.opacity;
+    c.fillStyle = css(word.color);
+    c.fillText(word.text, word.center.x, word.center.y);
+  }
+  c.restore();
+}
+
+function drawTabs(c, frame) {
+  c.font = "700 14px Inter, sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  for (const tab of frame.tabs) {
+    const rect = tab.rect;
+    roundRect(c, rect.x, rect.y, rect.width, rect.height, rect.height / 2);
+    c.fillStyle = tab.selected ? css(tab.accent) : "rgba(255,255,255,0.48)";
+    c.fill();
+    c.fillStyle = tab.selected ? "white" : css(tab.accent);
+    c.fillText(tab.name, rect.midX, rect.midY + 0.5);
+  }
+}
+
+function drawScene(c, model) {
+  const frame = model.frame();
+  c.clearRect(0, 0, TUNING.sceneWidth, TUNING.sceneHeight);
+  c.fillStyle = frame.wipes ? css(frame.backgroundFrom) : css(frame.backgroundMix);
+  c.fillRect(0, 0, TUNING.sceneWidth, TUNING.sceneHeight);
+  if (frame.wipes) {
+    const edge = TUNING.sceneWidth * frame.wipe;
+    c.fillStyle = css(frame.backgroundTo);
+    c.fillRect(0, 0, Math.max(edge, 0), TUNING.sceneHeight);
+    const band = Math.min(42, Math.max(edge, 0));
+    if (band > 1 && frame.wipe < 1) {
+      const soft = c.createLinearGradient(edge - band, 0, edge, 0);
+      soft.addColorStop(0, css(frame.backgroundTo, 0));
+      soft.addColorStop(1, css(frame.backgroundTo, 1));
+      c.fillStyle = soft;
+      c.fillRect(edge - band, 0, band, TUNING.sceneHeight);
+    }
+  }
+  drawWords(c, frame);
+  drawPieces(c, frame, true);
+  drawEgg(c, frame);
+  drawCreature(c, frame.creature);
+  drawPieces(c, frame, false);
+  c.fillStyle = css(TUNING.backgroundInk, 0.72);
+  c.font = "800 13px Inter, sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(TUNING.wordmark, TUNING.sceneWidth / 2, TUNING.wordmarkY);
+  c.globalAlpha = 0.62;
+  c.font = "600 12px Inter, sans-serif";
+  c.fillText(TUNING.caption, TUNING.sceneWidth / 2, TUNING.captionY);
+  c.globalAlpha = 1;
+  drawTabs(c, frame);
+}
+
+function paintStage(model) {
+  drawScene(ctx, model);
+}
+
+let model = new HatchlingModel(SAMPLES, 0, TUNING.defaultSeed, false);
+let last = performance.now();
+let start = null;
+let dragging = false;
+
+function scenePoint(event) {
+  const rect = stage.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * (TUNING.sceneWidth / rect.width),
+    y: (event.clientY - rect.top) * (TUNING.sceneHeight / rect.height),
+  };
+}
+
+function tabAt(point) {
+  const frame = model.frame();
+  for (const tab of frame.tabs) {
+    const rect = tab.rect;
+    if (point.x >= rect.x - TUNING.tabHitSlop && point.x <= rect.x + rect.width + TUNING.tabHitSlop
+      && point.y >= rect.y - TUNING.tabHitSlop && point.y <= rect.y + rect.height + TUNING.tabHitSlop) {
+      return tab.index;
+    }
+  }
+  return null;
+}
+
+if (!driven) {
+  stage.addEventListener("pointerdown", (event) => {
+    const point = scenePoint(event);
+    start = point;
+    dragging = tabAt(point) == null;
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!start || !dragging) return;
+    const point = scenePoint(event);
+    model.setDrag({ x: point.x - start.x, y: point.y - start.y });
+  });
+  stage.addEventListener("pointerup", (event) => {
+    if (!start) return;
+    const point = scenePoint(event);
+    const moved = Math.hypot(point.x - start.x, point.y - start.y);
+    const tab = tabAt(start);
+    if (tab != null && moved < 14) model.select(tab);
+    model.setDrag(null);
+    start = null;
+    dragging = false;
+  });
+  const loop = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    model.step(dt);
+    paintStage(model);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+} else {
+  paintStage(model);
+}
+
+window.renderAt = (time) => {
+  model = demoAt(time);
+  paintStage(model);
+  const frame = model.frame();
+  return { theme: frame.words[1].text, wipe: frame.wipe, tilt: frame.tilt.x };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(TUNING.sceneHeight * (panelW / TUNING.sceneWidth));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.clearRect(0, 0, width, height);
+  sheetCtx.fillStyle = "#f6efe6";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#3a3128";
+    sheetCtx.font = "600 12px Inter, sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = TUNING.sceneWidth * 2;
+    snapshot.height = TUNING.sceneHeight * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, still.reduce ? reduceStill() : demoAt(still.time));
+    sheetCtx.drawImage(snapshot, px, py + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#efe8dc";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>
