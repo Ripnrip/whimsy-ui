@@ -125,6 +125,19 @@ private func samePose(_ a: MonolineMark, _ b: MonolineMark, _ tol: Double = 1e-8
         #expect(MonolineGeometry.geometry(style: .polygon, t: 0) == MonolineGeometry.geometry(style: .polygon, t: 4))
     }
 
+    @Test func chaseHeadTravelsAroundTheRing() {
+        let early = MonolineGeometry.geometry(style: .chase, t: 0.17)
+        let emphases = early.dots.map(\.emphasis)
+        let brightest = emphases.enumerated().max { $0.element < $1.element }!.offset
+        let dimmest = emphases.min() ?? 1
+        #expect(brightest == 1)
+        #expect((emphases.max() ?? 0) - dimmest > 0.4)
+        let later = MonolineGeometry.geometry(style: .chase, t: 0.5)
+        let laterBright = later.dots.map(\.emphasis).enumerated().max { $0.element < $1.element }!.offset
+        #expect(laterBright == 4)
+        #expect(laterBright != brightest)
+    }
+
     @Test func cubeDrawsTwelveEdges() {
         let mark = MonolineGeometry.geometry(style: .cube, t: 0.4)
         #expect(mark.strokes.count == 12)

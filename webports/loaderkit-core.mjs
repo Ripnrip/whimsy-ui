@@ -321,7 +321,7 @@ function chase(u) {
   const dots = [];
   for (let i = 0; i < count; i += 1) {
     let behind = head - i;
-    behind -= Math.floor(behind);
+    behind -= Math.floor(behind / count) * count;
     if (behind > count / 2) behind = count - behind;
     const closeness = Math.max(0, 1 - behind / 2.4);
     const weight = 0.28 + 0.72 * closeness;

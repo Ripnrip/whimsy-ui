@@ -372,9 +372,11 @@ public enum MonolineGeometry {
         let head = u * Double(count)
         var dots: [MonolineDot] = []
         for i in 0..<count {
+            // Steps around the ring, not the fractional part. Integer indices share a fraction, so that version lit every dot at once.
             var behind = head - Double(i)
-            behind -= behind.rounded(.down)
-            if behind > Double(count) / 2 { behind = Double(count) - behind }
+            let n = Double(count)
+            behind -= (behind / n).rounded(.down) * n
+            if behind > n / 2 { behind = n - behind }
             let closeness = max(0, 1 - behind / 2.4)
             let weight = 0.28 + 0.72 * closeness
             let angle = -MonolineMath.halfPi + MonolineMath.twoPi * Double(i) / Double(count)
