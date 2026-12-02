@@ -1,7 +1,8 @@
-export type SourceId = "whimsy" | "vibekit" | "motionkit" | "lottie" | "studio";
+export type SourceId = "whimsy" | "vibekit" | "motionkit" | "orion" | "lottie" | "studio";
 
 export type PreviewKind =
   | "gif"
+  | "image"
   | "symbols"
   | "onair"
   | "flare"
@@ -26,6 +27,7 @@ export type ComponentEntry = {
   symbol: string;
   module?: string;
   gif?: string;
+  image?: string;
   preview: PreviewKind;
   sourcePath?: string;
   sourceUrl: string;
@@ -58,6 +60,7 @@ const sourceLabels: Record<SourceId, string> = {
   whimsy: "Whimsy UI",
   vibekit: "VibeKit",
   motionkit: "HUD MotionKit",
+  orion: "Orion",
   lottie: "Lottie Harvest",
   studio: "Studio recipe",
 };
@@ -65,6 +68,7 @@ const sourceLabels: Record<SourceId, string> = {
 const whimsySource = "https://github.com/Ripnrip/whimsy-ui";
 const vibekitSource = "https://github.com/Ripnrip/VibeKit";
 const motionkitSource = "https://github.com/Ripnrip/andromida-companion/tree/main/swift-port/Sources/AndromedaHUDMotionKit";
+const orionSource = "https://github.com/Ripnrip/Orion";
 const whimsyFileNames: Record<string, string> = {
   AliveEyes: "AliveEyesView.swift",
   PopTherapy: "PopTherapyView.swift",
@@ -78,6 +82,14 @@ function previewFor(name: string, module: string, call: string, state?: string) 
     .map((line) => `    ${line}`)
     .join("\n");
   return `import SwiftUI\nimport ${module}\n\n#Preview("${name}") {\n${body}\n}`;
+}
+
+function orionPreview(name: string, body: string) {
+  const indented = body
+    .split("\n")
+    .map((line) => `    ${line}`)
+    .join("\n");
+  return `import SwiftUI\nimport OrionKit\n\n#Preview("${name}") {\n${indented}\n}`;
 }
 
 function makeWhimsy(seed: WhimsySeed): ComponentEntry {
@@ -342,6 +354,156 @@ const motionEntries: ComponentEntry[] = [
   },
 ];
 
+const orionEntries: ComponentEntry[] = [
+  {
+    id: "orion-palette",
+    name: "Orion Palette",
+    subtitle: "A ranked launcher with a serif oracle answer and agent-run states",
+    source: "orion",
+    sourceLabel: sourceLabels.orion,
+    category: "macOS",
+    symbol: "command",
+    preview: "image",
+    image: "/orion/palette-answer.png",
+    sourcePath: "content/sources/orion/Views.swift",
+    sourceUrl: `${orionSource}/blob/main/Sources/OrionKit/Views.swift`,
+    code: `let store = Store(scale: 0)
+store.runDemo(.answer)
+
+PaletteView(
+    store: store,
+    vibrancy: false,
+    stagger: false,
+    plainField: true
+)`,
+    previewCode: orionPreview("Orion Palette", `let store = Store(scale: 0)
+store.runDemo(.answer)
+return PaletteView(store: store, vibrancy: false, stagger: false, plainField: true)`),
+    platforms: "macOS 14+ · Swift 6 · OrionKit",
+    tags: ["macOS", "Launcher", "SwiftUI", "Snapshot"],
+    note: "Actual Orion ImageRenderer golden (`palette-answer`), rendered with vibrancy and stagger disabled. Native still frame, not a browser animation; the source repository is private.",
+    featured: true,
+  },
+  {
+    id: "orion-notch",
+    name: "Orion Notch",
+    subtitle: "A 320pt menu-bar pill with clock, glance and a run-state heartbeat",
+    source: "orion",
+    sourceLabel: sourceLabels.orion,
+    category: "HUD",
+    symbol: "menubar.rectangle",
+    preview: "image",
+    image: "/orion/notch-run.png",
+    sourcePath: "content/sources/orion/Views.swift",
+    sourceUrl: `${orionSource}/blob/main/Sources/OrionKit/Views.swift`,
+    code: `let store = Store(scale: 0)
+store.runDemo(.run)
+
+NotchView(store: store, stagger: false)`,
+    previewCode: orionPreview("Orion Notch", `let store = Store(scale: 0)
+store.runDemo(.run)
+return NotchView(store: store, stagger: false)`),
+    platforms: "macOS 14+ · Swift 6 · OrionKit",
+    tags: ["HUD", "Menu bar", "KeyframeAnimator", "Reduce Motion"],
+    note: "Actual Orion ImageRenderer golden (`notch-run`) held at the heartbeat rest frame. The native implementation uses KeyframeAnimator and stops ambient loops at rest.",
+  },
+  {
+    id: "orion-toast",
+    name: "Orion Toast",
+    subtitle: "A completion pill that drops from the notch and draws its checkmark",
+    source: "orion",
+    sourceLabel: sourceLabels.orion,
+    category: "Transitions",
+    symbol: "checkmark.circle.fill",
+    preview: "image",
+    image: "/orion/toast-pill.png",
+    sourcePath: "content/sources/orion/Views.swift",
+    sourceUrl: `${orionSource}/blob/main/Sources/OrionKit/Views.swift`,
+    code: `let store = Store(scale: 0)
+store.runDemo(.rest)
+
+ToastView(store: store, stagger: false)`,
+    previewCode: orionPreview("Orion Toast", `let store = Store(scale: 0)
+store.runDemo(.rest)
+return ToastView(store: store, stagger: false)`),
+    platforms: "macOS 14+ · Swift 6 · OrionKit",
+    tags: ["Toast", "Transitions", "Trim", "Springs"],
+    note: "Actual Orion ImageRenderer golden (`toast-pill`). The native view choreographs offset, opacity, checkmark trim and a one-shot hairline; this is its settled still frame.",
+  },
+  {
+    id: "orion-mark",
+    name: "Orion Mark",
+    subtitle: "Four parallax planes with pointer glints and a rupturing star",
+    source: "orion",
+    sourceLabel: sourceLabels.orion,
+    category: "Visual effects",
+    symbol: "sparkles",
+    preview: "image",
+    image: "/orion/mark-glint-mid.png",
+    sourcePath: "content/sources/orion/Mark.swift",
+    sourceUrl: `${orionSource}/blob/main/Sources/OrionKit/Mark.swift`,
+    code: `OrionMarkView(size: 196, stagger: false)
+    .frame(width: 196, height: 196)`,
+    previewCode: orionPreview("Orion Mark", `return OrionMarkView(size: 196, stagger: false)
+    .frame(width: 196, height: 196)`),
+    platforms: "macOS 14+ · Swift 6 · OrionKit",
+    tags: ["Parallax", "Canvas", "Glints", "Reduce Motion"],
+    note: "Actual Orion golden (`mark-glint-mid`) pins the underlying MarkArt mid-glint. OrionMarkView is the public live wrapper with hover parallax and one-shot glints.",
+  },
+  {
+    id: "orion-constellation",
+    name: "Constellation Rank",
+    subtitle: "Seeded app stars fly into a ranked column with a drawn trail",
+    source: "orion",
+    sourceLabel: sourceLabels.orion,
+    category: "Transitions",
+    symbol: "star.circle.fill",
+    preview: "image",
+    image: "/orion/constellation-flight.png",
+    sourcePath: "content/sources/orion/Constellation.swift",
+    sourceUrl: `${orionSource}/blob/main/Sources/OrionKit/Constellation.swift`,
+    code: `let origin = Constellation.position(slot: 0, key: "com.apple.Safari")
+let target = Constellation.columnPoint(rank: 0)
+let point = Constellation.flight(
+    from: origin,
+    to: target,
+    progress: 0.6,
+    rank: 0
+)`,
+    previewCode: orionPreview("Constellation Rank", `let store = Store(scale: 0)
+store.runDemo(.idle)
+store.type("s")
+return ConstellationRankView(store: store, phase: .ranking, stagger: false, frozenProgress: 0.6)
+    .background(Color.orionPanel)`),
+    platforms: "macOS 14+ · Swift 6 · OrionKit",
+    tags: ["Constellation", "Seeded layout", "Ranking", "Springs"],
+    note: "Actual Orion golden (`constellation-flight`) pinned at 60% flight. The preview snippet belongs inside OrionKit: ConstellationRankView and its snapshot costume are internal; the public Constellation math is shown in SwiftUI usage.",
+  },
+  {
+    id: "orion-ripple",
+    name: "Ripple Landing",
+    subtitle: "A palette landing with ring-down water, shock rings and ember specks",
+    source: "orion",
+    sourceLabel: sourceLabels.orion,
+    category: "Visual effects",
+    symbol: "water.waves",
+    preview: "image",
+    image: "/orion/palette-ripple-mid.png",
+    sourcePath: "content/sources/orion/Ripple.swift",
+    sourceUrl: `${orionSource}/blob/main/Sources/OrionKit/Ripple.swift`,
+    code: `let amplitude = RippleLanding.amplitude(at: 0.22)
+let wobble = RippleLanding.wobble(at: 0.22)
+let ring = RippleLanding.ring(0, at: 0.22)`,
+    previewCode: orionPreview("Ripple Landing", `let store = Store(scale: 0)
+store.runDemo(.typing)
+return PaletteView(store: store, vibrancy: false, stagger: false, plainField: true)
+    .rippleLanding(0.22)`),
+    platforms: "macOS 14+ · Swift 6 · OrionKit",
+    tags: ["Ripple", "Canvas", "Animatable", "One-shot"],
+    note: "Actual Orion golden (`palette-ripple-mid`) pinned at 22% progress. The rippleLanding modifier is internal to OrionKit; the public RippleLanding functions expose its deterministic motion math.",
+  },
+];
+
 const lottieCode = `import LottieHarvestCore\n\nlet searcher = GraphQLSearcher()\nlet animations = await searcher.search("loading", limit: 50)\n\nlet options = HarvesterOptions(\n    root: URL(fileURLWithPath: "./assets", isDirectory: true),\n    concurrency: 12,\n    pullFormat: .both\n)\nlet catalog = await Catalog(\n    fileURL: options.root.appendingPathComponent("catalog.jsonl")\n)\nlet report = try await Harvester.pull(\n    animations,\n    options: options,\n    into: catalog\n)`;
 
 const lottieEntries: ComponentEntry[] = [
@@ -413,6 +575,7 @@ export const catalog: ComponentEntry[] = [
   ...whimsySeeds.map(makeWhimsy),
   ...vibeEntries,
   ...motionEntries,
+  ...orionEntries,
   ...lottieEntries,
 ];
 
@@ -423,6 +586,7 @@ export const sources: { id: "all" | SourceId; label: string }[] = [
   { id: "whimsy", label: "Whimsy UI" },
   { id: "vibekit", label: "VibeKit" },
   { id: "motionkit", label: "HUD MotionKit" },
+  { id: "orion", label: "Orion" },
   { id: "lottie", label: "Lottie Harvest" },
   { id: "studio", label: "Studio recipes" },
 ];

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { PackageSearch, Plus } from "lucide-react";
-import { catalog, getEntry, type SourceId } from "@/lib/catalog";
+import { catalog, getEntry, sources, type SourceId } from "@/lib/catalog";
 import { Button } from "@/components/ui/button";
 import { CatalogFilters } from "@/components/catalog-filters";
 import { ComponentCard } from "@/components/component-card";
@@ -78,7 +78,7 @@ export function Showcase() {
           <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
             <span><strong className="font-medium text-foreground">{catalog.length}</strong> studies</span>
             <span><strong className="font-medium text-foreground">55</strong> Whimsy components</span>
-            <span><strong className="font-medium text-foreground">5</strong> source collections</span>
+            <span><strong className="font-medium text-foreground">{sources.length - 1}</strong> source collections</span>
             <span className="text-primary">SwiftUI first</span>
           </div>
           <section id="workbench" className="scroll-mt-24" aria-label="Motion workbench">
@@ -117,7 +117,7 @@ export function Showcase() {
           </section>
 
           <footer className="mt-14 flex flex-col gap-4 border-t pt-6 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between">
-            <p className="max-w-xl leading-5">Whimsy UI previews are HTML5 Canvas parity GIFs. Live studies are browser approximations paired with real SwiftUI source. Lottie animations remain © their respective authors.</p>
+            <p className="max-w-xl leading-5">Whimsy UI previews are HTML5 Canvas parity GIFs. Live studies are browser approximations paired with real SwiftUI source. Orion entries are native ImageRenderer golden stills. Lottie animations remain © their respective authors.</p>
             <div className="flex shrink-0 gap-4"><a className="hover:text-foreground" href="https://github.com/Ripnrip/whimsy-ui" target="_blank" rel="noreferrer">GitHub</a><a className="hover:text-foreground" href="https://github.com/Ripnrip/lottie-harvest" target="_blank" rel="noreferrer">Lottie Harvest</a></div>
           </footer>
         </main>

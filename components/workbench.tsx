@@ -28,7 +28,7 @@ export function Workbench({ entry }: { entry: ComponentEntry }) {
     setSettings((current) => ({ ...current, state: current.state === "idle" ? "active" : "idle" }));
   }
 
-  const isGif = entry.preview === "gif";
+  const previewTitle = entry.preview === "image" ? "Native golden snapshot" : entry.preview === "gif" ? "Parity preview" : "Live web study";
 
   return (
     <div className="flex flex-col gap-5">
@@ -60,9 +60,9 @@ export function Workbench({ entry }: { entry: ComponentEntry }) {
           <CardHeader className="flex-row items-center justify-between gap-3 border-b px-4 py-3 sm:px-5">
             <div className="flex items-center gap-2">
               <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-50" /><span className="relative inline-flex size-2 rounded-full bg-primary" /></span>
-              <CardTitle className="text-xs font-medium">{isGif ? "Parity preview" : "Live web study"}</CardTitle>
+              <CardTitle className="text-xs font-medium">{previewTitle}</CardTitle>
             </div>
-            <CardDescription className="font-mono text-[10px] uppercase tracking-[0.14em]">{settings.appearance} · {settings.playing ? "playing" : "paused"}</CardDescription>
+            <CardDescription className="font-mono text-[10px] uppercase tracking-[0.14em]">{entry.preview === "image" ? "Orion · still frame" : `${settings.appearance} · ${settings.playing ? "playing" : "paused"}`}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             <div className="preview-grid min-h-[320px] sm:min-h-[400px]" style={{ background: settings.appearance === "dark" ? "#101512" : "#f2eee5" }}>

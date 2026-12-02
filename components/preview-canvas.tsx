@@ -107,6 +107,21 @@ export function PreviewCanvas({ entry, settings, runId, thumbnail = false, onTog
     case "lottie":
       content = <LottiePreview entry={entry} settings={settings} runId={runId} thumbnail={thumbnail} />;
       break;
+    case "image":
+      content = (
+        <img
+          key={`${entry.id}-${runId}`}
+          src={entry.image}
+          alt={`${entry.name} native Orion golden snapshot`}
+          className={cn(
+            "select-none",
+            thumbnail ? "h-full w-full object-contain p-2" : "max-h-[390px] w-auto max-w-full rounded-[22px] shadow-2xl",
+          )}
+          draggable={false}
+          loading={thumbnail ? "lazy" : "eager"}
+        />
+      );
+      break;
     case "gif":
     default:
       content = (

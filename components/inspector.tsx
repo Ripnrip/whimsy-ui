@@ -19,7 +19,7 @@ type InspectorProps = {
 };
 
 export function Inspector({ entry, settings, onChange, onReplay }: InspectorProps) {
-  const isGif = entry.preview === "gif";
+  const isStatic = entry.preview === "gif" || entry.preview === "image";
   const isLottie = entry.preview === "lottie";
   const isSymbol = entry.preview === "symbols";
   const hasState = ["symbols", "onair", "flare", "waveform", "aura", "dream", "context", "spring", "counter", "scroll"].includes(entry.preview);
@@ -98,10 +98,10 @@ export function Inspector({ entry, settings, onChange, onReplay }: InspectorProp
         <section className="flex flex-col gap-3" aria-labelledby="playback-label">
           <div className="flex items-center justify-between">
             <span id="playback-label" className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Playback</span>
-            <span className="font-mono text-[10px] text-muted-foreground">{isGif ? "recorded loop" : `${settings.speed.toFixed(2)}×`}</span>
+            <span className="font-mono text-[10px] text-muted-foreground">{entry.preview === "image" ? "golden still" : isStatic ? "recorded loop" : `${settings.speed.toFixed(2)}×`}</span>
           </div>
           <div className="flex gap-2">
-            <Button variant="secondary" className="min-h-11 flex-1" onClick={() => onChange({ playing: !settings.playing })} disabled={isGif}>
+            <Button variant="secondary" className="min-h-11 flex-1" onClick={() => onChange({ playing: !settings.playing })} disabled={isStatic}>
               {settings.playing ? <Pause aria-hidden="true" data-icon="inline-start" /> : <Play aria-hidden="true" data-icon="inline-start" />}
               {settings.playing ? "Pause" : "Play"}
             </Button>
@@ -109,7 +109,7 @@ export function Inspector({ entry, settings, onChange, onReplay }: InspectorProp
               <RotateCcw aria-hidden="true" data-icon="inline-start" />Replay
             </Button>
           </div>
-          {!isGif && (
+          {!isStatic && (
             <>
               <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground"><label htmlFor="speed">Speed</label><span>{settings.speed.toFixed(2)}×</span></div>
               <Slider id="speed" aria-label="Animation speed" min={0.25} max={2} step={0.25} value={[settings.speed]} onValueChange={([value]) => onChange({ speed: value })} />
@@ -117,7 +117,7 @@ export function Inspector({ entry, settings, onChange, onReplay }: InspectorProp
           )}
         </section>
 
-        {!isGif && !isLottie && (
+        {!isStatic && !isLottie && (
           <section className="flex flex-col gap-4" aria-labelledby="spring-label">
             <span id="spring-label" className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Spring tuning</span>
             <div className="flex flex-col gap-2">
@@ -136,8 +136,8 @@ export function Inspector({ entry, settings, onChange, onReplay }: InspectorProp
           <Switch id="reduce-motion" aria-label="Reduce Motion" checked={settings.reduceMotion} onCheckedChange={(checked) => onChange({ reduceMotion: checked })} />
         </div>
 
-        {(isGif || isLottie) && (
-          <p className="text-xs leading-5 text-muted-foreground">{isGif ? "This entry is a recorded parity GIF. Replay restarts the loop; use the SwiftUI preview in Xcode for model-level tuning." : "Playback controls call the local Lottie player. Spring tuning is not applicable to this asset."}</p>
+        {(isStatic || isLottie) && (
+          <p className="text-xs leading-5 text-muted-foreground">{entry.preview === "image" ? "This is an actual Orion ImageRenderer golden still. Open the SwiftUI preview in Xcode for live motion and model-level tuning." : isStatic ? "This entry is a recorded parity GIF. Replay restarts the loop; use the SwiftUI preview in Xcode for model-level tuning." : "Playback controls call the local Lottie player. Spring tuning is not applicable to this asset."}</p>
         )}
       </CardContent>
     </Card>
