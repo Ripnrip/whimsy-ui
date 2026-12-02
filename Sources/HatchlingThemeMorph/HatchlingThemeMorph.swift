@@ -87,9 +87,13 @@ public struct HatchlingThemeMorph: View {
         .onAppear {
             model.setReduceMotion(reduceMotion)
             if selection != model.selection { _ = model.select(selection) }
+            publishClampedSelection()
         }
         .onChange(of: reduceMotion) { _, on in model.setReduceMotion(on) }
-        .onChange(of: themes) { _, newThemes in model.setThemes(newThemes) }
+        .onChange(of: themes) { _, newThemes in
+            model.setThemes(newThemes)
+            publishClampedSelection()
+        }
         .onChange(of: selection) { _, newValue in
             guard newValue != model.selection else { return }
             let events = model.select(newValue)
@@ -345,6 +349,11 @@ public struct HatchlingThemeMorph: View {
                 let point = scenePoint(value.location, scale: scale, originX: originX, originY: originY)
                 if let index = model.tabIndex(at: point) { choose(index) }
             }
+    }
+
+    /// A shorter theme list clamps the model. The binding has to follow, or the parent keeps an index the hero no longer shows.
+    private func publishClampedSelection() {
+        if selection != model.selection { selection = model.selection }
     }
 
     private func choose(_ index: Int) {

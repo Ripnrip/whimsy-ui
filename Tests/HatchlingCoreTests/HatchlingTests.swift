@@ -54,6 +54,23 @@ private func run(_ model: inout HatchlingModel, seconds: Double) {
         #expect(HatchRGB(.nan, 2, -1) == HatchRGB(0, 1, 0))
     }
 
+    @Test func shorteningTheThemeListClampsAndStaysThere() {
+        var model = HatchlingModel(selection: 3)
+        #expect(model.selection == 3)
+        #expect(model.accessibilityValue == "Gold, 4 of 4")
+        model.setThemes(Array([HatchTheme].samples.prefix(2)))
+        #expect(model.selection == 1)
+        #expect(model.theme.name == "Frost")
+        #expect(model.accessibilityValue == "Frost, 2 of 2")
+        #expect(model.frame.tabs.map(\.name) == ["Ember", "Frost"])
+        model.setThemes([HatchTheme].samples)
+        #expect(model.selection == 1)
+        #expect(model.accessibilityValue == "Frost, 2 of 4")
+        model.setThemes([])
+        #expect(model.selection == 0)
+        #expect(model.accessibilityValue == "No themes")
+    }
+
     @Test func anEmptyListStaysQuiet() {
         var model = HatchlingModel(themes: [])
         #expect(model.select(1).isEmpty)
