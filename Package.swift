@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// The Metal shaders (PopTherapy, GrainyRingGallery, LiquidMetalCompass, ClothPoster, HoloFoilCard, OilPaintRestore, ChannelFlipCard, RippleToHide, KoiNibblePond, GooMergeDrops, LouvreVentThermostat, LiquidRepDial, ComicPowButton, HoloDepthDissolve, BendBracketNav, GiftCoinCapsule) are compiled by Xcode into each module's
+// The Metal shaders (PopTherapy, GrainyRingGallery, LiquidMetalCompass, ClothPoster, HoloFoilCard, OilPaintRestore, ChannelFlipCard, RippleToHide, KoiNibblePond, GooMergeDrops, LouvreVentThermostat, LiquidRepDial, ComicPowButton, HoloDepthDissolve, BendBracketNav, GiftCoinCapsule, CraneDropHero) are compiled by Xcode into each module's
 // default.metallib. SwiftPM on Linux/Windows has no Metal compiler, so the resources are
 // skipped there (the SwiftUI targets compile to empty modules on those platforms anyway).
 #if os(Linux) || os(Windows)
@@ -132,6 +132,8 @@ let package = Package(
         .library(name: "BendBracketCore", targets: ["BendBracketCore"]),
         .library(name: "GiftCoinCapsule", targets: ["GiftCoinCapsule"]),
         .library(name: "GiftCoinCapsuleCore", targets: ["GiftCoinCapsuleCore"]),
+        .library(name: "CraneDropHero", targets: ["CraneDropHero"]),
+        .library(name: "CraneDropCore", targets: ["CraneDropCore"]),
         // A demo gallery listing every component.
         .library(name: "WhimsyGallery", targets: ["WhimsyGallery"]),
     ],
@@ -316,6 +318,10 @@ let package = Package(
         .target(name: "GiftCoinCapsule", dependencies: ["GiftCoinCapsuleCore"],
                 exclude: metalExclude, resources: metalResources),
 
+        .target(name: "CraneDropCore", dependencies: ["WhimsyCore"]),
+        .target(name: "CraneDropHero", dependencies: ["CraneDropCore"],
+                exclude: metalExclude, resources: metalResources),
+
         .target(name: "WhimsyGallery", dependencies: [
             "PopTherapy", "MagneticBeadSlider", "EraserDelete", "ShutterReveal", "AliveEyes", "ScatterRegroup", "SolarFlareLike", "FlyingButton",
             "GrainyRingGallery", "LiquidMetalCompass", "SweaterRail", "FontCollection", "FollowBlobHero", "MoonPhaseScrubber", "ClothPoster", "TiltPhotoGrid", "ScrollSpinWatch", "BoutiqueBurst", "PeelableSticker", "FrostCard", "HoloFoilCard", "OilPaintRestore", "WiggleMatchSearch", "PourOpenMenu", "OctoDoneChecklist", "AsciiNowPlaying", "DogEarPeelCard", "ColorFigureGumball", "ChannelFlipCard", "ContourInkLoader", "ShelfPull", "StarJar", "HoldToFanDock", "TiltScatterRestore", "NeighborBouncePicker", "RubberBandCardHand",             "CrumpleToDelete", "RippleToHide", "VelocityGlyphScatter", "PinataReward", "CardToPillGlassMorph", "OnAirLampToggle", "ReededGlassSyncHero", "GlassDropPourMenu", "RotaryDialPasscode", "GrainBloomPlaceholder",
@@ -328,6 +334,7 @@ let package = Package(
             "ComicPowButton",
             "BendBracketNav",
             "GiftCoinCapsule",
+            "CraneDropHero",
         ]),
 
         .testTarget(name: "WhimsyCoreTests", dependencies: ["WhimsyCore"]),
@@ -397,6 +404,8 @@ let package = Package(
         .testTarget(name: "BendBracketCoreTests", dependencies: ["BendBracketCore"],
                     exclude: ["Fixtures"]),
         .testTarget(name: "GiftCoinCoreTests", dependencies: ["GiftCoinCapsuleCore"],
+                    exclude: ["Fixtures"]),
+        .testTarget(name: "CraneDropCoreTests", dependencies: ["CraneDropCore"],
                     exclude: ["Fixtures"]),
     ]
 )

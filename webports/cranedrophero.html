@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crane Drop Hero</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f7f3ec; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, demoAt, DEMO_STILLS, DEMO_DURATION, makeModel, stepModel,
+  beginDrag, dragTo, endDrag, setScroll, hitKind,
+  jibAngle, blockCenter, segmentsOf, heroLift, bandTop, revealOf, cos, sin,
+  marqueeText, marqueePeriod, marqueeOffset, shownStat,
+} from "./cranedrophero-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function rgb(channels, alpha = 1) {
+  const r = Math.round(channels[0] * 255);
+  const g = Math.round(channels[1] * 255);
+  const b = Math.round(channels[2] * 255);
+  return alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + radius, y);
+  c.arcTo(x + w, y, x + w, y + h, radius);
+  c.arcTo(x + w, y + h, x, y + h, radius);
+  c.arcTo(x, y + h, x, y, radius);
+  c.arcTo(x, y, x + w, y, radius);
+  c.closePath();
+}
+
+function drawScene(c, model) {
+  const sky = c.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, rgb(TUNING.backgroundTop));
+  sky.addColorStop(1, rgb(TUNING.backgroundBottom));
+  c.fillStyle = sky;
+  c.fillRect(0, 0, W, H);
+
+  c.save();
+  c.translate(0, -heroLift(model));
+  drawCrane(c, model);
+  drawWord(c, model);
+  drawBlock(c, model);
+  drawCopy(c, model);
+  c.restore();
+
+  drawBand(c, model);
+}
+
+function drawCrane(c, model) {
+  const segments = segmentsOf(model);
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.strokeStyle = rgb(TUNING.orangeDark, 0.35);
+  c.lineWidth = 3.4;
+  traceRole(c, segments, 0);
+  traceRole(c, segments, 1);
+  c.strokeStyle = rgb(TUNING.orange);
+  c.lineWidth = 2.15;
+  traceRole(c, segments, 0);
+  traceRole(c, segments, 1);
+  c.strokeStyle = rgb(TUNING.orangeDark);
+  c.lineWidth = 1.35;
+  traceRole(c, segments, 2);
+  c.lineWidth = 2.4;
+  traceRole(c, segments, 3);
+
+  const angle = jibAngle(model);
+  const cabX = TUNING.mastX - 8;
+  const cabY = TUNING.mastTopY;
+  c.fillStyle = rgb(TUNING.orangeDark);
+  roundRect(c, cabX, cabY, 26, 22, 3);
+  c.fill();
+  c.fillStyle = rgb(TUNING.backgroundTop, 0.55);
+  c.fillRect(cabX + 4, cabY + 5, 8, 6);
+  c.fillRect(cabX + 14, cabY + 5, 8, 6);
+
+  const tipX = TUNING.mastX + cos(angle) * -TUNING.counterLength;
+  const tipY = TUNING.mastTopY + sin(angle) * -TUNING.counterLength;
+  c.save();
+  c.translate(tipX, tipY);
+  c.rotate(angle);
+  c.fillStyle = rgb(TUNING.orangeDark);
+  c.fillRect(-16, -7, 18, 16);
+  c.restore();
+}
+
+function traceRole(c, segments, role) {
+  c.beginPath();
+  for (const segment of segments) {
+    if (segment.role !== role) continue;
+    c.moveTo(segment.x1, segment.y1);
+    c.lineTo(segment.x2, segment.y2);
+  }
+  c.stroke();
+}
+
+function drawWord(c, model) {
+  c.fillStyle = rgb(TUNING.ink);
+  c.font = "800 64px 'Liberation Sans', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  for (const letter of model.letters) {
+    if (letter.isStone) continue;
+    c.fillText(letter.glyph, letter.rect.x + letter.rect.width / 2, letter.rect.y + letter.rect.height / 2 + 2);
+  }
+}
+
+function drawBlock(c, model) {
+  const center = blockCenter(model);
+  const slot = model.slot;
+  const dist = Math.hypot(center.x - slot.x, center.y - slot.y);
+  const shadow = Math.max(0, 1 - dist / 220);
+  c.fillStyle = `rgba(40, 32, 24, ${0.08 + shadow * 0.12})`;
+  c.beginPath();
+  c.ellipse(slot.x, slot.y + 34, 28 + (1 - shadow) * 10, 7, 0, 0, Math.PI * 2);
+  c.fill();
+
+  const w = TUNING.blockWidth;
+  const h = TUNING.blockHeight;
+  c.save();
+  c.translate(center.x, center.y);
+  const face = c.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+  face.addColorStop(0, rgb(TUNING.stoneLight));
+  face.addColorStop(0.55, rgb(TUNING.stone));
+  face.addColorStop(1, rgb(TUNING.stoneEdge));
+  c.fillStyle = face;
+  roundRect(c, -w / 2, -h / 2, w, h, 7);
+  c.arc(0, 2, TUNING.holeRadius, 0, Math.PI * 2, true);
+  c.fill("evenodd");
+  c.strokeStyle = rgb(TUNING.stoneEdge);
+  c.lineWidth = 1.4;
+  roundRect(c, -w / 2, -h / 2, w, h, 7);
+  c.stroke();
+  c.beginPath();
+  c.arc(0, 2, TUNING.holeRadius, 0, Math.PI * 2);
+  c.stroke();
+  c.strokeStyle = rgb(TUNING.stoneVein, 0.85);
+  c.lineWidth = 1.3;
+  c.beginPath();
+  for (const vein of model.veins) {
+    c.moveTo(vein.x0 * w, vein.y0 * h);
+    c.lineTo(vein.x1 * w, vein.y1 * h);
+  }
+  c.stroke();
+  c.strokeStyle = "rgba(255,255,255,0.45)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(-w / 2 + 8, -h / 2 + 8);
+  c.lineTo(w / 2 - 14, -h / 2 + 8);
+  c.stroke();
+  c.restore();
+}
+
+function drawCopy(c, model) {
+  const y = TUNING.wordTop + TUNING.cellHeight + TUNING.taglineGap;
+  c.fillStyle = rgb(TUNING.muted);
+  c.font = "500 15px Inter, 'Liberation Sans', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(model.tagline, W / 2, y);
+
+  const x = (W - TUNING.ctaWidth) / 2;
+  const by = y + 28;
+  c.fillStyle = rgb(TUNING.ink);
+  roundRect(c, x, by, TUNING.ctaWidth, TUNING.ctaHeight, 23);
+  c.fill();
+  c.fillStyle = rgb(TUNING.paper);
+  c.font = "600 15px Inter, 'Liberation Sans', sans-serif";
+  c.fillText(TUNING.ctaLabel, W / 2, by + TUNING.ctaHeight / 2 + 1);
+}
+
+function drawBand(c, model) {
+  const top = bandTop(model);
+  if (top >= H - 0.5) return;
+  c.fillStyle = rgb(TUNING.band);
+  c.fillRect(0, top, W, H - top);
+  c.fillStyle = rgb(TUNING.orange);
+  c.fillRect(0, top, W, 2);
+
+  c.save();
+  c.beginPath();
+  c.rect(16, top + 16, W - 32, 36);
+  c.clip();
+  c.fillStyle = rgb(TUNING.bandInk);
+  c.font = "600 13px Inter, 'Liberation Sans', sans-serif";
+  c.textAlign = "left";
+  c.textBaseline = "middle";
+  const line = `${marqueeText(model)} o `;
+  const period = marqueePeriod(model);
+  const offset = marqueeOffset(model);
+  paintRun(c, line, 16 - offset, top + 34);
+  paintRun(c, line, 16 - offset + period, top + 34);
+  c.restore();
+
+  const stats = model.stats;
+  const col = W / Math.max(stats.length, 1);
+  stats.forEach((stat, index) => {
+    const shown = Math.round(shownStat(model, stat));
+    const cx = col * index + col / 2;
+    c.fillStyle = rgb(TUNING.bandInk);
+    c.font = "700 42px 'Liberation Sans', sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(`${shown}${stat.suffix}`, cx, top + 118);
+    c.fillStyle = rgb(TUNING.bandMuted);
+    c.font = "600 11px Inter, 'Liberation Sans', sans-serif";
+    c.fillText(stat.label.toUpperCase(), cx, top + 154);
+  });
+}
+
+function paintRun(c, text, x, y) {
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === "o" && text[i - 1] === " " && text[i + 1] === " ") {
+      c.fillStyle = rgb(TUNING.orange);
+      c.beginPath();
+      c.arc(x + i * TUNING.marqueeAdvance + 4, y, 3.2, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = rgb(TUNING.bandInk);
+    } else {
+      c.fillText(ch, x + i * TUNING.marqueeAdvance, y);
+    }
+  }
+}
+
+function paintStage(model) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawScene(ctx, model);
+}
+
+let live = null;
+let liveLast = 0;
+let scrollAnchor = 0;
+let drag = null;
+
+function pointerPoint(event) {
+  const rect = stage.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * W,
+    y: ((event.clientY - rect.top) / rect.height) * H,
+  };
+}
+
+if (!driven) {
+  stage.addEventListener("pointerdown", (event) => {
+    if (!live) live = demoAt(performance.now() / 1000 % DEMO_DURATION);
+    const point = pointerPoint(event);
+    const kind = hitKind(live, point);
+    if (kind === "hook") {
+      beginDrag(live, point.x);
+      drag = "hook";
+    } else {
+      drag = "scroll";
+      scrollAnchor = live.scroll;
+      live.gestureY = point.y;
+    }
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!live || !drag) return;
+    const point = pointerPoint(event);
+    if (drag === "hook") dragTo(live, point.x);
+    else setScroll(live, scrollAnchor - (point.y - live.gestureY) / 280);
+  });
+  const stop = () => {
+    if (live && drag === "hook") endDrag(live);
+    drag = null;
+  };
+  stage.addEventListener("pointerup", stop);
+  stage.addEventListener("pointercancel", stop);
+
+  const tick = (now) => {
+    if (!live) paintStage(demoAt((now / 1000) % DEMO_DURATION));
+    else {
+      const dt = liveLast ? Math.min(0.05, (now - liveLast) / 1000) : 0.016;
+      stepModel(live, dt);
+      paintStage(live);
+    }
+    liveLast = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+window.renderAt = (time) => {
+  const model = demoAt(time);
+  paintStage(model);
+  return {
+    phase: model.phase,
+    scroll: model.scroll,
+    reveal: revealOf(model),
+    reduce: model.reduceMotion,
+  };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.clearRect(0, 0, width, height);
+  sheetCtx.fillStyle = "#efe8dc";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#3a3128";
+    sheetCtx.font = "600 12px Inter, 'Liberation Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, demoAt(still.frame / 60));
+    sheetCtx.drawImage(snapshot, px, py + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#efe8dc";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>
