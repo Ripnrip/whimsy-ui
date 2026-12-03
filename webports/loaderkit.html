@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Monoline Loader Kit</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0B0B0C; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, cells, strokeColor, bloomColor, bloomOpacity, DEMO_STILLS, DEMO_DURATION,
+} from "./loaderkit-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function rgba(channels, alpha = 1) {
+  const r = Math.round(channels[0] * 255);
+  const g = Math.round(channels[1] * 255);
+  const b = Math.round(channels[2] * 255);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function mapPoint(point, origin, side) {
+  return {
+    x: origin.x + (point.x + 1) * 0.5 * side,
+    y: origin.y + (point.y + 1) * 0.5 * side,
+  };
+}
+
+function drawScene(c, time, reduceMotion = false) {
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = rgba(TUNING.paper);
+  c.fillRect(0, 0, W, H);
+
+  c.save();
+  c.fillStyle = rgba(TUNING.warm, 0.62);
+  c.font = "500 13px 'DejaVu Sans Mono', ui-monospace, monospace";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.letterSpacing = "6px";
+  c.fillText(TUNING.wordmark, W / 2, TUNING.wordmarkY);
+  c.restore();
+
+  const grid = cells(time, TUNING.defaultSeed, reduceMotion);
+  for (const cell of grid) {
+    const origin = cell.origin;
+    const side = cell.side;
+    if (cell.wave > 0.001) {
+      const color = bloomColor(cell.wave);
+      const alpha = bloomOpacity(cell.wave);
+      const cx = origin.x + side / 2;
+      const cy = origin.y + side / 2;
+      const reach = side * 0.68;
+      const grad = c.createRadialGradient(cx, cy, side * 0.04, cx, cy, reach);
+      grad.addColorStop(0, rgba(color, alpha));
+      grad.addColorStop(1, rgba(color, 0));
+      c.fillStyle = grad;
+      c.beginPath();
+      c.arc(cx, cy, reach, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    c.save();
+    c.globalAlpha = cell.mark.opacity;
+    c.lineWidth = TUNING.stroke;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    const ink = strokeColor(cell.wave);
+    const glow = 1.4 + 8.5 * cell.wave;
+    for (const path of cell.mark.strokes) {
+      if (path.points.length < 2) continue;
+      c.beginPath();
+      const first = mapPoint(path.points[0], origin, side);
+      c.moveTo(first.x, first.y);
+      for (let i = 1; i < path.points.length; i += 1) {
+        const point = mapPoint(path.points[i], origin, side);
+        c.lineTo(point.x, point.y);
+      }
+      if (path.closed) c.closePath();
+      c.strokeStyle = rgba(ink, path.weight);
+      c.shadowColor = rgba(ink, 0.95);
+      c.shadowBlur = glow;
+      c.stroke();
+      c.shadowBlur = 0;
+      c.stroke();
+    }
+    for (const dot of cell.mark.dots) {
+      const center = mapPoint(dot.center, origin, side);
+      const radius = dot.radius * side / 2;
+      c.beginPath();
+      c.arc(center.x, center.y, radius, 0, Math.PI * 2);
+      c.fillStyle = rgba(ink, dot.weight);
+      c.shadowColor = rgba(ink, 0.9);
+      c.shadowBlur = glow * 0.85;
+      c.fill();
+      c.shadowBlur = 0;
+      if (dot.emphasis > 0) {
+        const mix = Math.min(1, dot.emphasis * (0.45 + 0.55 * cell.wave));
+        c.fillStyle = rgba(TUNING.coral, mix * dot.weight);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+}
+
+function paintStage(time, reduceMotion = false) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawScene(ctx, time, reduceMotion);
+}
+
+if (!driven) {
+  const started = performance.now();
+  const frame = (now) => {
+    const time = ((now - started) / 1000) % DEMO_DURATION;
+    paintStage(time, false);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+window.renderAt = (time) => {
+  paintStage(time, false);
+  return { time, cells: TUNING.columns * TUNING.rows };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.clearRect(0, 0, width, height);
+  sheetCtx.fillStyle = "#efe8dc";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#3a3128";
+    sheetCtx.font = "600 12px Inter, 'DejaVu Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.letterSpacing = "0px";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, still.time, still.reduceMotion === true);
+    sheetCtx.drawImage(snapshot, px, py + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#efe8dc";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>
