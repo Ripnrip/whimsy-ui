@@ -121,7 +121,7 @@ function drawEgg(c, frame) {
   c.save();
   c.fillStyle = "rgba(40, 24, 20, 0.12)";
   c.beginPath();
-  c.ellipse(egg.center.x - frame.tilt.x * 0.08, egg.center.y + TUNING.shadowOffsetY + TUNING.eggRadiusY * 0.72, TUNING.eggRadiusX * 0.78, 14, 0, 0, Math.PI * 2);
+  c.ellipse(egg.center.x - frame.tilt.x * 0.08, egg.center.y + TUNING.shadowOffsetY + TUNING.eggRadiusY * 0.72, TUNING.eggRadiusX * 0.78, 21, 0, 0, Math.PI * 2);
   c.fill();
   const shell = c.createRadialGradient(
     egg.center.x + egg.highlight.x, egg.center.y + egg.highlight.y, 8,
@@ -134,11 +134,11 @@ function drawEgg(c, frame) {
   c.ellipse(egg.center.x, egg.center.y, TUNING.eggRadiusX, TUNING.eggRadiusY, 0, 0, Math.PI * 2);
   c.fillStyle = shell;
   c.fill();
-  c.lineWidth = 3;
+  c.lineWidth = 4.5;
   c.strokeStyle = css(egg.shade);
   c.stroke();
   c.beginPath();
-  c.ellipse(egg.center.x + egg.highlight.x, egg.center.y + egg.highlight.y, 27, 14, -0.4, 0, Math.PI * 2);
+  c.ellipse(egg.center.x + egg.highlight.x, egg.center.y + egg.highlight.y, 40, 21, -0.4, 0, Math.PI * 2);
   c.fillStyle = "rgba(255,255,255,0.38)";
   c.fill();
   c.beginPath();
@@ -146,7 +146,7 @@ function drawEgg(c, frame) {
     if (index === 0) c.moveTo(point.x, point.y);
     else c.lineTo(point.x, point.y);
   });
-  c.lineWidth = 4;
+  c.lineWidth = 6;
   c.lineCap = "round";
   c.lineJoin = "round";
   c.strokeStyle = css(egg.shade);
@@ -228,19 +228,28 @@ function drawCreature(c, pose) {
   c.moveTo(TUNING.smileStart.x, TUNING.smileStart.y);
   c.quadraticCurveTo(TUNING.smileControl.x, TUNING.smileControl.y, TUNING.smileEnd.x, TUNING.smileEnd.y);
   c.strokeStyle = css(TUNING.ink);
-  c.lineWidth = 2.4;
+  c.lineWidth = 3.6;
   c.lineCap = "round";
   c.stroke();
   c.restore();
 }
 
+function fittedWordSize(c, text) {
+  const target = TUNING.sceneWidth - TUNING.wordMargin * 2;
+  c.font = `800 ${TUNING.wordBaseSize}px Inter, "Noto Sans Display", sans-serif`;
+  const measured = c.measureText(text).width;
+  if (!(measured > 0)) return TUNING.wordBaseSize;
+  return TUNING.wordBaseSize * (target / measured);
+}
+
 function drawWords(c, frame) {
   c.save();
-  c.font = "800 84px Inter, 'Noto Sans Display', sans-serif";
   c.textAlign = "center";
   c.textBaseline = "middle";
   for (const word of frame.words) {
     if (word.opacity < 0.01) continue;
+    const size = fittedWordSize(c, word.text);
+    c.font = `800 ${size}px Inter, "Noto Sans Display", sans-serif`;
     c.globalAlpha = word.opacity;
     c.fillStyle = css(word.color);
     c.fillText(word.text, word.center.x, word.center.y);

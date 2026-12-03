@@ -156,7 +156,10 @@ public struct HatchlingThemeMorph: View {
         ZStack {
             ForEach(Array(frame.words.enumerated()), id: \.offset) { _, word in
                 Text(word.text)
-                    .font(.system(size: 84, weight: .black, design: .rounded))
+                    .font(.system(size: HatchlingTuning.wordBaseSize, weight: .black, design: .rounded))
+                    .minimumScaleFactor(0.05)
+                    .lineLimit(1)
+                    .frame(width: HatchlingTuning.sceneWidth - HatchlingTuning.wordMargin * 2)
                     .foregroundStyle(rgb(word.color))
                     .opacity(word.opacity)
                     .position(x: word.center.x, y: word.center.y)
@@ -171,18 +174,18 @@ public struct HatchlingThemeMorph: View {
         return ZStack {
             Ellipse()
                 .fill(Color.black.opacity(0.10))
-                .frame(width: side.width * 0.78, height: 28)
+                .frame(width: side.width * 0.78, height: 42)
                 .position(x: egg.center.x - frame.tilt.x * 0.08, y: egg.center.y + HatchlingTuning.shadowOffsetY + HatchlingTuning.eggRadiusY * 0.72)
             Ellipse()
                 .fill(rgb(egg.shell))
-                .overlay(Ellipse().stroke(rgb(egg.shade), lineWidth: 3))
+                .overlay(Ellipse().stroke(rgb(egg.shade), lineWidth: 4.5))
                 .frame(width: side.width, height: side.height)
                 .modifier(HatchlingSheenShader(enabled: metalEnabled, size: side, tilt: frame.tilt))
                 .overlay {
                     if !metalEnabled {
                         Ellipse()
                             .fill(Color.white.opacity(0.28))
-                            .frame(width: 54, height: 28)
+                            .frame(width: 81, height: 42)
                             .offset(x: egg.highlight.x, y: egg.highlight.y)
                             .blur(radius: 1)
                     }
@@ -202,7 +205,7 @@ public struct HatchlingThemeMorph: View {
                 path.addLine(to: CGPoint(x: point.x, y: point.y))
             }
         }
-        .stroke(rgb(egg.shade), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        .stroke(rgb(egg.shade), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
         .accessibilityHidden(true)
     }
 
@@ -211,7 +214,7 @@ public struct HatchlingThemeMorph: View {
         let pose = frame.creature
         if let creature {
             creature(model.theme)
-                .frame(width: 140, height: 150)
+                .frame(width: 210, height: 225)
                 .scaleEffect(x: pose.scaleX, y: pose.scaleY)
                 .position(x: pose.center.x, y: pose.center.y)
                 .accessibilityHidden(true)
@@ -378,7 +381,7 @@ public struct HatchlingThemeMorph: View {
 private struct HatchlingCreature: View {
     var pose: HatchCreaturePose
 
-    private let origin = CGPoint(x: 90, y: 95)
+    private let origin = CGPoint(x: 150, y: 140)
 
     var body: some View {
         ZStack {
@@ -400,7 +403,7 @@ private struct HatchlingCreature: View {
             eye(sign: 1)
             smile
         }
-        .frame(width: 180, height: 190)
+        .frame(width: 300, height: 280)
         .scaleEffect(x: pose.scaleX, y: pose.scaleY)
         .position(x: pose.center.x, y: pose.center.y)
     }
@@ -446,7 +449,7 @@ private struct HatchlingCreature: View {
                 .offset(x: HatchlingTuning.pupilNudge, y: HatchlingTuning.pupilNudge * open)
             Circle()
                 .fill(Color.white)
-                .frame(width: 3.2, height: 3.2)
+                .frame(width: 4.8, height: 4.8)
                 .offset(x: -1.5, y: -2 * open)
                 .opacity(pose.blink > 0.85 ? 0 : 1)
         }
@@ -461,7 +464,7 @@ private struct HatchlingCreature: View {
             path.move(to: local(HatchlingTuning.smileStart))
             path.addQuadCurve(to: local(HatchlingTuning.smileEnd), control: local(HatchlingTuning.smileControl))
         }
-        .stroke(rgb(HatchlingTuning.ink), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+        .stroke(rgb(HatchlingTuning.ink), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
     }
 
     private func local(_ point: Vec2) -> CGPoint {

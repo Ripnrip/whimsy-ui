@@ -18,7 +18,7 @@ A second initializer takes a creature view. The egg, the word and the gems stay.
 
 The values live on `HatchlingTuning` and are copied in `webports/hatchling-core.mjs`. `Tests/HatchlingCoreTests/Fixtures/golden-trace.txt` is the trace both the Swift tests and the JS port match.
 
-- Canvas 390 × 844. The word sits at (195, 430) and travels 280 points. The egg is centred at (195, 545), 192 × 224. The creature is centred at (195, 478).
+- Canvas 390 × 844. The word sits at (195, 268), travels 390 points, and scales to the width minus an 18-point margin. The egg is centred at (195, 468), 288 × 336. The creature is centred at (195, 348).
 - Wipe lasts 0.64 s. Squash spring k = 220, ζ = 0.32, kick 12, gain 0.22. Tilt spring k = 140, ζ = 0.62. Parallax gain 0.55. Drag clamps at ±64.
 - Six shell shards and five gems, pushed out of the creature. Depth is 0.28…1. Far pieces sit at depth 0.65 and up.
 - Frames clamp at 0.1 s. Springs substep at 1/240 s. Blink period 3.6 s. The reel is 6.4 s at 1/60 s: drag, release, Frost, Storm, Gold.

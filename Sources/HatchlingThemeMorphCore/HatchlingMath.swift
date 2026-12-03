@@ -182,13 +182,15 @@ struct HatchPiece: Equatable, Sendable {
         for index in 0..<(HatchlingTuning.shardCount + HatchlingTuning.gemCount) {
             let gem = index >= HatchlingTuning.shardCount
             let angle = rng.uniform(0...HatchlingMath.twoPi)
-            let radius = gem ? rng.uniform(132...208) : rng.uniform(172...250)
+            let radius = gem
+                ? rng.uniform(HatchlingTuning.gemOrbitMin...HatchlingTuning.gemOrbitMax)
+                : rng.uniform(HatchlingTuning.shardOrbitMin...HatchlingTuning.shardOrbitMax)
             var point = Vec2(
                 HatchlingTuning.eggCenter.x + HatchlingMath.cos(angle) * radius,
                 HatchlingTuning.eggCenter.y + HatchlingMath.sin(angle) * radius * 0.58
             )
             point.x = HatchlingMath.clamp(point.x, 32, HatchlingTuning.sceneWidth - 32)
-            point.y = HatchlingMath.clamp(point.y, 250, 760)
+            point.y = HatchlingMath.clamp(point.y, HatchlingTuning.pieceMinY, HatchlingTuning.pieceMaxY)
             let away = Vec2(point.x - HatchlingTuning.creatureCenter.x, point.y - HatchlingTuning.creatureCenter.y)
             let distance = HatchlingMath.hypot(away.x, away.y)
             if distance < HatchlingTuning.pushRadius {
@@ -199,13 +201,15 @@ struct HatchPiece: Equatable, Sendable {
                     HatchlingTuning.creatureCenter.y + ny * HatchlingTuning.pushDistance
                 )
                 point.x = HatchlingMath.clamp(point.x, 32, HatchlingTuning.sceneWidth - 32)
-                point.y = HatchlingMath.clamp(point.y, 250, 760)
+                point.y = HatchlingMath.clamp(point.y, HatchlingTuning.pieceMinY, HatchlingTuning.pieceMaxY)
             }
             pieces.append(HatchPiece(
                 rest: point,
                 depth: rng.uniform(0.28...1),
                 rotation: rng.uniform(-0.9...0.9),
-                size: gem ? rng.uniform(16...26) : rng.uniform(14...28),
+                size: gem
+                    ? rng.uniform(HatchlingTuning.gemSizeMin...HatchlingTuning.gemSizeMax)
+                    : rng.uniform(HatchlingTuning.shardSizeMin...HatchlingTuning.shardSizeMax),
                 phase: rng.uniform(0...HatchlingMath.twoPi),
                 kind: gem ? 1 : 0
             ))

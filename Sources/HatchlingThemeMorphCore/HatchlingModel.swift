@@ -200,7 +200,10 @@ public struct HatchlingModel: Equatable, Sendable {
             shell: shell,
             shade: shade,
             crack: crack,
-            highlight: Vec2(-18 + tilt.x * HatchlingTuning.sheenSlide, -28 + tilt.y * HatchlingTuning.sheenSlide)
+            highlight: Vec2(
+                HatchlingTuning.sheenX + tilt.x * HatchlingTuning.sheenSlide,
+                HatchlingTuning.sheenY + tilt.y * HatchlingTuning.sheenSlide
+            )
         )
         let creature = HatchCreaturePose(
             center: Vec2(HatchlingTuning.creatureCenter.x + shift.x, HatchlingTuning.creatureCenter.y + shift.y),

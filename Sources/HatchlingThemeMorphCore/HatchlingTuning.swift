@@ -16,7 +16,12 @@ public enum HatchlingTuning {
     public static let springMaxFrame = 0.1
 
     public static let wipeDuration = 0.64
-    public static let wordTravel = 280.0
+    /// The word slides by a full screen, so a width-filling word can leave.
+    public static let wordTravel = 390.0
+    /// Side inset for the giant word. The view scales the type to `sceneWidth - 2 * wordMargin`.
+    public static let wordMargin = 18.0
+    /// Starting size before the view scales the word down to the margin.
+    public static let wordBaseSize = 320.0
     public static let wordFadeStart = 0.15
     public static let wordFadeEnd = 0.85
 
@@ -45,43 +50,55 @@ public enum HatchlingTuning {
     public static let eggDepth = 0.16
     public static let wordDepth = 0.08
     public static let farDepth = 0.65
-    public static let pushRadius = 118.0
-    public static let pushDistance = 128.0
+    public static let pushRadius = 156.0
+    public static let pushDistance = 176.0
+    public static let pieceMinY = 160.0
+    public static let pieceMaxY = 770.0
+    public static let gemOrbitMin = 160.0
+    public static let gemOrbitMax = 230.0
+    public static let shardOrbitMin = 200.0
+    public static let shardOrbitMax = 280.0
+    public static let gemSizeMin = 24.0
+    public static let gemSizeMax = 39.0
+    public static let shardSizeMin = 21.0
+    public static let shardSizeMax = 42.0
 
-    public static let wordCenter = Vec2(195, 430)
-    public static let eggCenter = Vec2(195, 545)
-    public static let creatureCenter = Vec2(195, 478)
-    public static let eggRadiusX = 96.0
-    public static let eggRadiusY = 112.0
-    public static let shadowOffsetY = 18.0
+    public static let wordCenter = Vec2(195, 268)
+    public static let eggCenter = Vec2(195, 468)
+    public static let creatureCenter = Vec2(195, 348)
+    public static let eggRadiusX = 144.0
+    public static let eggRadiusY = 168.0
+    public static let shadowOffsetY = 22.0
+    public static let sheenX = -27.0
+    public static let sheenY = -42.0
 
     public static let wordmark = "HATCHLING"
     public static let caption = "ONE EGG, FOUR TEMPERS"
-    public static let wordmarkY = 62.0
-    public static let captionY = 790.0
-    public static let tabY = 108.0
+    public static let wordmarkY = 42.0
+    public static let captionY = 800.0
+    public static let tabY = 72.0
     public static let tabHeight = 36.0
     public static let tabInset = 20.0
     public static let tabGap = 8.0
     public static let tabHitSlop = 3.0
 
-    public static let bodyRX = 50.0
-    public static let bodyRY = 44.0
-    public static let bellyRX = 26.0
-    public static let bellyRY = 18.0
-    public static let bellyOffsetY = 14.0
-    public static let eyeRadius = 10.0
-    public static let pupilRadius = 4.5
-    public static let eyeOffsetX = 18.0
-    public static let eyeOffsetY = -16.0
-    public static let pupilNudge = 2.2
-    public static let cheekRadius = 6.0
-    public static let cheekOffsetX = 30.0
-    public static let cheekOffsetY = 4.0
-    public static let wingRX = 26.0
-    public static let wingRY = 15.0
-    public static let wingOffsetX = 54.0
-    public static let wingOffsetY = 2.0
+    public static let bodyRX = 75.0
+    public static let bodyRY = 66.0
+    public static let bellyRX = 39.0
+    public static let bellyRY = 27.0
+    public static let bellyOffsetY = 21.0
+    public static let eyeRadius = 15.0
+    public static let pupilRadius = 6.75
+    public static let eyeOffsetX = 27.0
+    public static let eyeOffsetY = -24.0
+    public static let pupilNudge = 3.3
+    public static let cheekRadius = 9.0
+    public static let cheekOffsetX = 45.0
+    public static let cheekOffsetY = 6.0
+    public static let wingRX = 39.0
+    public static let wingRY = 22.5
+    public static let wingOffsetX = 81.0
+    public static let wingOffsetY = 3.0
     public static let wingRest = 0.45
     public static let blinkClosedScale = 0.08
 
@@ -115,30 +132,30 @@ public enum HatchlingTuning {
     public static let reelDuration = 6.4
 
     public static let crack: [Vec2] = [
-        Vec2(-70, -36),
-        Vec2(-46, -18),
-        Vec2(-18, -42),
-        Vec2(6, -16),
-        Vec2(30, -40),
-        Vec2(54, -22),
-        Vec2(74, -34),
+        Vec2(-105, -54),
+        Vec2(-69, -27),
+        Vec2(-27, -63),
+        Vec2(9, -24),
+        Vec2(45, -60),
+        Vec2(81, -33),
+        Vec2(111, -51),
     ]
 
     public static let hornLeft: [Vec2] = [
-        Vec2(-28, -34),
-        Vec2(-12, -32),
-        Vec2(-18, -60),
+        Vec2(-42, -51),
+        Vec2(-18, -48),
+        Vec2(-27, -90),
     ]
 
     public static let hornRight: [Vec2] = [
-        Vec2(10, -30),
-        Vec2(26, -32),
-        Vec2(22, -64),
+        Vec2(15, -45),
+        Vec2(39, -48),
+        Vec2(33, -96),
     ]
 
-    public static let smileStart = Vec2(-12, 12)
-    public static let smileControl = Vec2(0, 22)
-    public static let smileEnd = Vec2(12, 12)
+    public static let smileStart = Vec2(-18, 18)
+    public static let smileControl = Vec2(0, 33)
+    public static let smileEnd = Vec2(18, 18)
 
     public static let crystal: [Vec2] = [
         Vec2(0, -1.05),
