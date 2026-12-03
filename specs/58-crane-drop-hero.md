@@ -16,12 +16,12 @@ A second initializer takes a `cta` view and replaces that button. The crane, the
 
 The values live on `CraneTuning` and are copied in `webports/cranedrophero-core.mjs`. `Tests/CraneDropCoreTests/Fixtures/golden-trace.txt` is the trace both the Swift tests and the JS port match.
 
-- Canvas 390 × 844. Mast at x 58, top y 140. Letter cells are 54 × 86 from y 400 when the word fits, tight enough that the stone reads as the O. A longer word shrinks the cell so every glyph stays between the mast clearance and 16 points from the right edge, and the stone centre stays at least 64 points right of the mast. ONYX's O is the first glyph, centred at (122, 443). The drawn letters and the stone scale with that cell.
+- Canvas 390 × 844. Mast at x 58, top y 140. Letter cells are 46 × 86 from y 400 when the word fits. The stone is a 46 × 46 rounded square with a 26-point hole, the cap size and stem weight of the bold O. A longer word shrinks the cell so every glyph stays between the mast clearance and 16 points from the right edge, and the stone centre stays at least 64 points right of the mast. ONYX's O is the first glyph, centred at (126, 443). The drawn letters and the stone scale with that cell.
 - Hang length 168. Seat length 303, the distance from the mast top down to that slot. Gravity 2100. Damping 1.35 per second.
 - The jib starts at −0.78 rad and eases home over 1.05 s. The block sways until 2.3 s, then the cable eases to the slot over 0.9 s.
 - A drag may pull the block 130 points sideways. Release damps the pendulum and starts the drop.
 - Frames clamp at 0.1 s, substeps at 1/240 s. The opening angle and the four veins are `SeededRandom.uniform` draws.
-- Counters use ease-out cubic of the scroll. The marquee advances 42 points per second and wraps on a fixed character advance of 11.5.
+- Counters use ease-out cubic of the scroll. The marquee advances 42 points per second. Each letter keeps its own width, so tracking inside a word is even, and the only wide pause is the dot between items. The run wraps on the sum of those widths.
 
 ## Behaviour
 

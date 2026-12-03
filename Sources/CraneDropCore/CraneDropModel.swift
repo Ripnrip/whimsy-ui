@@ -167,7 +167,7 @@ public struct CraneDropModel: Equatable, Sendable {
     public var marqueeLine: String { CraneWord.marqueeLine(marqueeItems) }
 
     public var marqueePeriod: Double {
-        Double(marqueeLine.count + 3) * CraneTuning.marqueeAdvance
+        CraneWord.marqueeSpan(marqueeLine + " o ")
     }
 
     public var marqueeOffset: Double {

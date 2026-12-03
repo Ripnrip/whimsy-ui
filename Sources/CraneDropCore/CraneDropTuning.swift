@@ -24,17 +24,21 @@ public enum CraneTuning {
     public static let counterBays = 2
     public static let peak = 28.0
 
-    /// Tight enough that a 64-point stone reads as the O against the neighbouring glyphs.
-    public static let cellWidth = 54.0
+    /// One cell per glyph. The stone fills the O cell.
+    public static let cellWidth = 46.0
     public static let cellHeight = 86.0
     public static let wordTop = 400.0
     /// The word starts to the right of the mast, so the tower does not cover a letter.
     public static var wordClear: Double { mastX + mastHalf + 20 }
     public static let maxGlyphs = 8
 
-    public static let blockWidth = 64.0
-    public static let blockHeight = 76.0
-    public static let holeRadius = 18.0
+    /// Matches the cap box of a 64-point bold O: 46 × 46, a 10-point ring, a 26-point hole.
+    public static let blockWidth = 46.0
+    public static let blockHeight = 46.0
+    public static let holeRadius = 13.0
+    public static let blockCorner = 12.0
+    /// Cap ink sits this far above a middle-baseline draw point, so letters meet the stone.
+    public static let capLift = 5.0
 
     public static let raisedLength = 62.0
     public static let hangLength = 168.0
@@ -74,7 +78,6 @@ public enum CraneTuning {
     public static let heroLift = 56.0
     public static let bandHeight = 250.0
     public static let marqueeSpeed = 42.0
-    public static let marqueeAdvance = 11.5
     public static let veinCount = 4
 
     public static let tagline = "Quarried, cut, and finished."

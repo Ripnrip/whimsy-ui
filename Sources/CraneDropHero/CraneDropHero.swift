@@ -286,7 +286,7 @@ public struct CraneDropHero<CTA: View>: View {
                 .foregroundStyle(rgb(CraneTuning.ink))
             context.draw(
                 text,
-                at: CGPoint(x: letter.rect.midX, y: letter.rect.midY + 2 * model.letterScale),
+                at: CGPoint(x: letter.rect.midX, y: letter.rect.midY + CraneTuning.capLift * model.letterScale),
                 anchor: .center
             )
         }
@@ -297,22 +297,22 @@ public struct CraneDropHero<CTA: View>: View {
         let slot = model.slot
         let dist = (center - slot).length
         let shadow = max(0, 1 - dist / 220)
-        var shade = Path()
-        shade.addEllipse(in: CGRect(x: slot.x - 28 - (1 - shadow) * 10, y: slot.y + 27, width: 56 + (1 - shadow) * 20, height: 14))
-        context.fill(shade, with: .color(Color(red: 0.16, green: 0.13, blue: 0.09).opacity(0.08 + shadow * 0.12)))
-
         let scale = model.letterScale
         let width = CraneTuning.blockWidth * scale
         let height = CraneTuning.blockHeight * scale
         let holeRadius = CraneTuning.holeRadius * scale
+        let corner = CraneTuning.blockCorner * scale
+        var shade = Path()
+        shade.addEllipse(in: CGRect(x: slot.x - width / 2 - (1 - shadow) * 6, y: slot.y + height / 2 + 2, width: width + (1 - shadow) * 12, height: 10))
+        context.fill(shade, with: .color(Color(red: 0.16, green: 0.13, blue: 0.09).opacity(0.08 + shadow * 0.12)))
         var stone = Path()
         stone.addRoundedRect(
             in: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
-            cornerSize: CGSize(width: 7 * scale, height: 7 * scale)
+            cornerSize: CGSize(width: corner, height: corner)
         )
         stone.addEllipse(in: CGRect(
             x: center.x - holeRadius,
-            y: center.y + 2 * scale - holeRadius,
+            y: center.y - holeRadius,
             width: holeRadius * 2,
             height: holeRadius * 2
         ))
@@ -328,24 +328,32 @@ public struct CraneDropHero<CTA: View>: View {
         var edge = Path()
         edge.addRoundedRect(
             in: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
-            cornerSize: CGSize(width: 7 * scale, height: 7 * scale)
+            cornerSize: CGSize(width: corner, height: corner)
         )
         context.stroke(edge, with: .color(rgb(CraneTuning.stoneEdge)), lineWidth: 1.4)
         var hole = Path()
         hole.addEllipse(in: CGRect(
             x: center.x - holeRadius,
-            y: center.y + 2 * scale - holeRadius,
+            y: center.y - holeRadius,
             width: holeRadius * 2,
             height: holeRadius * 2
         ))
         context.stroke(hole, with: .color(rgb(CraneTuning.stoneEdge)), lineWidth: 1.4)
 
+        var ring = Path()
+        ring.addRoundedRect(
+            in: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
+            cornerSize: CGSize(width: corner, height: corner)
+        )
+        ring.addEllipse(in: CGRect(x: center.x - holeRadius, y: center.y - holeRadius, width: holeRadius * 2, height: holeRadius * 2))
+        var grain = context
+        grain.clip(to: ring, style: FillStyle(eoFill: true))
         var veins = Path()
         for vein in model.veins {
             veins.move(to: CGPoint(x: center.x + vein.x0 * width, y: center.y + vein.y0 * height))
             veins.addLine(to: CGPoint(x: center.x + vein.x1 * width, y: center.y + vein.y1 * height))
         }
-        context.stroke(veins, with: .color(rgb(CraneTuning.stoneVein).opacity(0.85)), lineWidth: 1.3)
+        grain.stroke(veins, with: .color(rgb(CraneTuning.stoneVein).opacity(0.85)), lineWidth: 1.3)
         var gloss = Path()
         gloss.move(to: CGPoint(x: center.x - width / 2 + 8 * scale, y: center.y - height / 2 + 8 * scale))
         gloss.addLine(to: CGPoint(x: center.x + width / 2 - 14 * scale, y: center.y - height / 2 + 8 * scale))
@@ -395,20 +403,22 @@ public struct CraneDropHero<CTA: View>: View {
 
     private func drawRun(_ text: String, x: Double, y: Double, in context: inout GraphicsContext) {
         let chars = Array(text)
+        var cursor = x
         for (index, character) in chars.enumerated() {
-            let px = x + Double(index) * CraneTuning.marqueeAdvance
+            let advance = CraneWord.marqueeAdvance(character)
             let previous = index > 0 ? chars[index - 1] : nil
             let next = index + 1 < chars.count ? chars[index + 1] : nil
             if character == "o", previous == " ", next == " " {
                 var dot = Path()
-                dot.addEllipse(in: CGRect(x: px + 4 - 3.2, y: y - 3.2, width: 6.4, height: 6.4))
+                dot.addEllipse(in: CGRect(x: cursor + advance / 2 - 3.2, y: y - 3.2, width: 6.4, height: 6.4))
                 context.fill(dot, with: .color(rgb(CraneTuning.orange)))
-            } else {
+            } else if character != " " {
                 let glyph = Text(String(character))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(rgb(CraneTuning.bandInk))
-                context.draw(glyph, at: CGPoint(x: px, y: y), anchor: .leading)
+                context.draw(glyph, at: CGPoint(x: cursor, y: y), anchor: .leading)
             }
+            cursor += advance
         }
     }
 
@@ -420,9 +430,10 @@ public struct CraneDropHero<CTA: View>: View {
 private struct CraneStoneShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        path.addRoundedRect(in: rect, cornerSize: CGSize(width: 7, height: 7))
-        let radius = min(rect.width, rect.height) * 0.28
-        path.addEllipse(in: CGRect(x: rect.midX - radius, y: rect.midY - radius + 2, width: radius * 2, height: radius * 2))
+        let corner = rect.width * (CraneTuning.blockCorner / CraneTuning.blockWidth)
+        path.addRoundedRect(in: rect, cornerSize: CGSize(width: corner, height: corner))
+        let radius = rect.width * (CraneTuning.holeRadius / CraneTuning.blockWidth)
+        path.addEllipse(in: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
         return path
     }
 }

@@ -168,12 +168,24 @@ private func run(_ model: inout CraneDropModel, seconds: Double) {
         }
         let onyx = CraneWord.layout(word: "ONYX")
         #expect(onyx.letters[0].rect.width == CraneTuning.cellWidth)
-        #expect(abs(onyx.slot.x - 122) < 1e-9)
+        #expect(abs(onyx.slot.x - 126) < 1e-9)
         #expect(CraneDropModel(word: "ONYX").letterScale == 1)
         let wide = CraneWord.layout(word: "ONYXSTONE")
         #expect(wide.letters[0].rect.width < CraneTuning.cellWidth)
         #expect(wide.letters.last!.rect.maxX <= right + 1e-6)
         #expect(abs(wide.slot.x - minStone) < 1e-6)
+    }
+
+    @Test func marqueeTrackingStaysInsideWords() {
+        let granite = "GRANITE"
+        #expect(CraneWord.marqueeSpan(granite) == granite.reduce(0) { $0 + CraneWord.marqueeAdvance($1) })
+        #expect(CraneWord.marqueeAdvance("I") < 5)
+        #expect(CraneWord.marqueeAdvance("I") < CraneWord.marqueeAdvance("N") / 2)
+        let itemGap = CraneWord.marqueeSpan(" o ")
+        #expect(itemGap > CraneWord.marqueeAdvance("I") * 3)
+        let line = CraneWord.marqueeLine(CraneTuning.marquee)
+        #expect(line.contains("GRANITE"))
+        #expect(!line.split(separator: "o").contains { $0.contains("GRANI TE") || $0.contains("LI ME") })
     }
 
     @Test func aLateReleaseStillDropsInsteadOfSnapping() {
@@ -235,7 +247,7 @@ private func run(_ model: inout CraneDropModel, seconds: Double) {
         #expect(model.shown(model.stats[0]) == 86)
         #expect(model.bandTop == CraneTuning.sceneHeight - CraneTuning.bandHeight)
         let period = model.marqueePeriod
-        #expect(period == Double(model.marqueeLine.count + 3) * CraneTuning.marqueeAdvance)
+        #expect(period == CraneWord.marqueeSpan(model.marqueeLine + " o "))
         run(&model, seconds: 0.5)
         let moved = model.marqueeOffset
         #expect(moved > 0)

@@ -165,6 +165,47 @@ public enum CraneWord {
         let used = parts.isEmpty ? CraneTuning.marquee : parts
         return used.joined(separator: " o ")
     }
+
+    /// Width of one marquee glyph at 13-point semibold, plus a shared tracking of 0.4.
+    /// A narrow I keeps its own advance, so a word does not open a gap after it.
+    /// The separator `o` and the word space are the only wide pauses.
+    public static func marqueeAdvance(_ character: Character) -> Double {
+        switch character {
+        case "A": return 9.85
+        case "B": return 8.96
+        case "C": return 9.98
+        case "D": return 9.79
+        case "E": return 8.28
+        case "F": return 8.04
+        case "G": return 10.13
+        case "H": return 10.09
+        case "I": return 3.99
+        case "J": return 7.93
+        case "K": return 9.54
+        case "L": return 7.74
+        case "M": return 12.38
+        case "N": return 10.28
+        case "O": return 10.38
+        case "P": return 8.79
+        case "Q": return 10.45
+        case "R": return 8.88
+        case "S": return 8.85
+        case "T": return 8.98
+        case "U": return 9.96
+        case "V": return 9.85
+        case "W": return 13.67
+        case "X": return 9.76
+        case "Y": return 9.68
+        case "Z": return 8.88
+        case " ": return 4.20
+        case "o": return 8.00
+        default: return 9.80
+        }
+    }
+
+    public static func marqueeSpan(_ text: String) -> Double {
+        text.reduce(0) { $0 + marqueeAdvance($1) }
+    }
 }
 
 public struct CraneLetter: Equatable, Sendable {

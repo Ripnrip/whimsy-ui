@@ -20,13 +20,15 @@ export const TUNING = {
   counterLength: 36,
   counterBays: 2,
   peak: 28,
-  cellWidth: 54,
+  cellWidth: 46,
   cellHeight: 86,
   wordTop: 400,
   maxGlyphs: 8,
-  blockWidth: 64,
-  blockHeight: 76,
-  holeRadius: 18,
+  blockWidth: 46,
+  blockHeight: 46,
+  holeRadius: 13,
+  blockCorner: 12,
+  capLift: 5,
   raisedLength: 62,
   hangLength: 168,
   minLength: 40,
@@ -49,7 +51,6 @@ export const TUNING = {
   heroLift: 56,
   bandHeight: 250,
   marqueeSpeed: 42,
-  marqueeAdvance: 11.5,
   veinCount: 4,
   tagline: "Quarried, cut, and finished.",
   marquee: ["MARBLE SLABS", "GRANITE", "LIMESTONE"],
@@ -537,8 +538,25 @@ export function marqueeText(model) {
   return marqueeLine(model.marqueeItems);
 }
 
+const MARQUEE_ADVANCE = {
+  A: 9.85, B: 8.96, C: 9.98, D: 9.79, E: 8.28, F: 8.04, G: 10.13, H: 10.09,
+  I: 3.99, J: 7.93, K: 9.54, L: 7.74, M: 12.38, N: 10.28, O: 10.38, P: 8.79,
+  Q: 10.45, R: 8.88, S: 8.85, T: 8.98, U: 9.96, V: 9.85, W: 13.67, X: 9.76,
+  Y: 9.68, Z: 8.88, " ": 4.2, o: 8,
+};
+
+export function marqueeGlyphAdvance(ch) {
+  return MARQUEE_ADVANCE[ch] ?? 9.8;
+}
+
+export function marqueeSpan(text) {
+  let sum = 0;
+  for (const ch of text) sum += marqueeGlyphAdvance(ch);
+  return sum;
+}
+
 export function marqueePeriod(model) {
-  return (marqueeText(model).length + 3) * TUNING.marqueeAdvance;
+  return marqueeSpan(`${marqueeText(model)} o `);
 }
 
 export function marqueeOffset(model) {
