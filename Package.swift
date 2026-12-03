@@ -1,7 +1,7 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// The Metal shaders (PopTherapy, GrainyRingGallery, LiquidMetalCompass, ClothPoster, HoloFoilCard, OilPaintRestore, ChannelFlipCard, RippleToHide, KoiNibblePond, GooMergeDrops, LouvreVentThermostat, LiquidRepDial, ComicPowButton, HoloDepthDissolve, BendBracketNav, GiftCoinCapsule, HatchlingThemeMorph) are compiled by Xcode into each module's
+// The Metal shaders (PopTherapy, GrainyRingGallery, LiquidMetalCompass, ClothPoster, HoloFoilCard, OilPaintRestore, ChannelFlipCard, RippleToHide, KoiNibblePond, GooMergeDrops, LouvreVentThermostat, LiquidRepDial, ComicPowButton, HoloDepthDissolve, BendBracketNav, GiftCoinCapsule, MonolineLoader, HatchlingThemeMorph) are compiled by Xcode into each module's
 // default.metallib. SwiftPM on Linux/Windows has no Metal compiler, so the resources are
 // skipped there (the SwiftUI targets compile to empty modules on those platforms anyway).
 #if os(Linux) || os(Windows)
@@ -132,6 +132,8 @@ let package = Package(
         .library(name: "BendBracketCore", targets: ["BendBracketCore"]),
         .library(name: "GiftCoinCapsule", targets: ["GiftCoinCapsule"]),
         .library(name: "GiftCoinCapsuleCore", targets: ["GiftCoinCapsuleCore"]),
+        .library(name: "MonolineLoader", targets: ["MonolineLoader"]),
+        .library(name: "MonolineLoaderCore", targets: ["MonolineLoaderCore"]),
         .library(name: "HatchlingThemeMorph", targets: ["HatchlingThemeMorph"]),
         .library(name: "HatchlingThemeMorphCore", targets: ["HatchlingThemeMorphCore"]),
         // A demo gallery listing every component.
@@ -318,6 +320,10 @@ let package = Package(
         .target(name: "GiftCoinCapsule", dependencies: ["GiftCoinCapsuleCore"],
                 exclude: metalExclude, resources: metalResources),
 
+        .target(name: "MonolineLoaderCore", dependencies: ["WhimsyCore"]),
+        .target(name: "MonolineLoader", dependencies: ["MonolineLoaderCore"],
+                exclude: metalExclude, resources: metalResources),
+
         .target(name: "HatchlingThemeMorphCore", dependencies: ["WhimsyCore"]),
         .target(name: "HatchlingThemeMorph", dependencies: ["HatchlingThemeMorphCore"],
                 exclude: metalExclude, resources: metalResources),
@@ -334,6 +340,7 @@ let package = Package(
             "ComicPowButton",
             "BendBracketNav",
             "GiftCoinCapsule",
+            "MonolineLoader",
             "HatchlingThemeMorph",
         ]),
 
@@ -404,6 +411,8 @@ let package = Package(
         .testTarget(name: "BendBracketCoreTests", dependencies: ["BendBracketCore"],
                     exclude: ["Fixtures"]),
         .testTarget(name: "GiftCoinCoreTests", dependencies: ["GiftCoinCapsuleCore"],
+                    exclude: ["Fixtures"]),
+        .testTarget(name: "MonolineLoaderCoreTests", dependencies: ["MonolineLoaderCore"],
                     exclude: ["Fixtures"]),
         .testTarget(name: "HatchlingCoreTests", dependencies: ["HatchlingThemeMorphCore"],
                     exclude: ["Fixtures"]),
