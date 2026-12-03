@@ -156,6 +156,58 @@ private func run(_ model: inout CraneDropModel, seconds: Double) {
         #expect(long.letters.contains { $0.isStone })
     }
 
+    @Test func longWordsStayInsideTheScene() {
+        let right = CraneTuning.sceneWidth - 16
+        let minStone = CraneTuning.mastX + 64
+        for word in ["ONYX", "SLAB", "O", "ONYXSTONE", "LIMESTONE"] {
+            let layout = CraneWord.layout(word: word)
+            #expect(layout.letters.allSatisfy { $0.rect.x >= CraneTuning.wordClear - 1e-6 })
+            #expect(layout.letters.allSatisfy { $0.rect.maxX <= right + 1e-6 })
+            #expect(layout.slot.x >= minStone - 1e-6)
+            #expect(layout.slot.x <= right + 1e-6)
+        }
+        let onyx = CraneWord.layout(word: "ONYX")
+        #expect(onyx.letters[0].rect.width == CraneTuning.cellWidth)
+        #expect(abs(onyx.slot.x - 122) < 1e-9)
+        #expect(CraneDropModel(word: "ONYX").letterScale == 1)
+        let wide = CraneWord.layout(word: "ONYXSTONE")
+        #expect(wide.letters[0].rect.width < CraneTuning.cellWidth)
+        #expect(wide.letters.last!.rect.maxX <= right + 1e-6)
+        #expect(abs(wide.slot.x - minStone) < 1e-6)
+    }
+
+    @Test func aLateReleaseStillDropsInsteadOfSnapping() {
+        var model = CraneDropModel(seed: 1)
+        model.beginDrag(at: model.slot.x + 80)
+        run(&model, seconds: CraneTuning.forceSeat + 0.5)
+        #expect(model.dragging)
+        #expect(model.phase != .seated)
+        #expect(model.elapsed > CraneTuning.forceSeat)
+        let hung = model.cableLength
+        _ = model.endDrag()
+        #expect(model.phase == .drop)
+        #expect(abs(model.dropAt - model.elapsed) < 1e-9)
+        _ = model.step(CraneDropReel.dt)
+        #expect(model.phase == .drop)
+        #expect(abs(model.cableLength - model.seatLength) > 40)
+        #expect(abs(model.cableLength - hung) < 20)
+        var seated = false
+        for _ in 0..<500 {
+            if model.step(CraneDropReel.dt).contains(.seated) { seated = true; break }
+        }
+        #expect(seated)
+        #expect(abs(model.blockCenter.x - model.slot.x) < 1e-6)
+        #expect(abs(model.blockCenter.y - model.slot.y) < 1e-6)
+        model.beginDrag(at: model.slot.x + 70)
+        #expect(model.phase != .seated)
+        run(&model, seconds: 0.2)
+        _ = model.endDrag()
+        #expect(model.phase == .drop)
+        _ = model.step(CraneDropReel.dt)
+        #expect(model.phase == .drop)
+        #expect(abs(model.blockCenter.y - model.slot.y) > 20)
+    }
+
     @Test func theLatticeReachesTheBlock() {
         let model = CraneDropModel(reduceMotion: true)
         let segments = model.segments

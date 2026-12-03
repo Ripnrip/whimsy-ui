@@ -124,11 +124,11 @@ public struct CraneDropHero<CTA: View>: View {
             if metalEnabled {
                 CraneStoneShape()
                     .fill(rgb(CraneTuning.stone), style: FillStyle(eoFill: true))
-                    .frame(width: CraneTuning.blockWidth, height: CraneTuning.blockHeight)
+                    .frame(width: CraneTuning.blockWidth * model.letterScale, height: CraneTuning.blockHeight * model.letterScale)
                     .modifier(CraneStoneShader(
                         enabled: true,
-                        width: CraneTuning.blockWidth,
-                        height: CraneTuning.blockHeight,
+                        width: CraneTuning.blockWidth * model.letterScale,
+                        height: CraneTuning.blockHeight * model.letterScale,
                         time: model.elapsed
                     ))
                     .blendMode(.overlay)
@@ -282,11 +282,11 @@ public struct CraneDropHero<CTA: View>: View {
     private func drawWord(_ context: inout GraphicsContext) {
         for letter in model.letters where !letter.isStone {
             let text = Text(letter.glyph)
-                .font(.system(size: 64, weight: .black))
+                .font(.system(size: 64 * model.letterScale, weight: .black))
                 .foregroundStyle(rgb(CraneTuning.ink))
             context.draw(
                 text,
-                at: CGPoint(x: letter.rect.midX, y: letter.rect.midY + 2),
+                at: CGPoint(x: letter.rect.midX, y: letter.rect.midY + 2 * model.letterScale),
                 anchor: .center
             )
         }
@@ -301,18 +301,20 @@ public struct CraneDropHero<CTA: View>: View {
         shade.addEllipse(in: CGRect(x: slot.x - 28 - (1 - shadow) * 10, y: slot.y + 27, width: 56 + (1 - shadow) * 20, height: 14))
         context.fill(shade, with: .color(Color(red: 0.16, green: 0.13, blue: 0.09).opacity(0.08 + shadow * 0.12)))
 
-        let width = CraneTuning.blockWidth
-        let height = CraneTuning.blockHeight
+        let scale = model.letterScale
+        let width = CraneTuning.blockWidth * scale
+        let height = CraneTuning.blockHeight * scale
+        let holeRadius = CraneTuning.holeRadius * scale
         var stone = Path()
         stone.addRoundedRect(
             in: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
-            cornerSize: CGSize(width: 7, height: 7)
+            cornerSize: CGSize(width: 7 * scale, height: 7 * scale)
         )
         stone.addEllipse(in: CGRect(
-            x: center.x - CraneTuning.holeRadius,
-            y: center.y + 2 - CraneTuning.holeRadius,
-            width: CraneTuning.holeRadius * 2,
-            height: CraneTuning.holeRadius * 2
+            x: center.x - holeRadius,
+            y: center.y + 2 * scale - holeRadius,
+            width: holeRadius * 2,
+            height: holeRadius * 2
         ))
         context.fill(
             stone,
@@ -326,15 +328,15 @@ public struct CraneDropHero<CTA: View>: View {
         var edge = Path()
         edge.addRoundedRect(
             in: CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height),
-            cornerSize: CGSize(width: 7, height: 7)
+            cornerSize: CGSize(width: 7 * scale, height: 7 * scale)
         )
         context.stroke(edge, with: .color(rgb(CraneTuning.stoneEdge)), lineWidth: 1.4)
         var hole = Path()
         hole.addEllipse(in: CGRect(
-            x: center.x - CraneTuning.holeRadius,
-            y: center.y + 2 - CraneTuning.holeRadius,
-            width: CraneTuning.holeRadius * 2,
-            height: CraneTuning.holeRadius * 2
+            x: center.x - holeRadius,
+            y: center.y + 2 * scale - holeRadius,
+            width: holeRadius * 2,
+            height: holeRadius * 2
         ))
         context.stroke(hole, with: .color(rgb(CraneTuning.stoneEdge)), lineWidth: 1.4)
 
@@ -345,8 +347,8 @@ public struct CraneDropHero<CTA: View>: View {
         }
         context.stroke(veins, with: .color(rgb(CraneTuning.stoneVein).opacity(0.85)), lineWidth: 1.3)
         var gloss = Path()
-        gloss.move(to: CGPoint(x: center.x - width / 2 + 8, y: center.y - height / 2 + 8))
-        gloss.addLine(to: CGPoint(x: center.x + width / 2 - 14, y: center.y - height / 2 + 8))
+        gloss.move(to: CGPoint(x: center.x - width / 2 + 8 * scale, y: center.y - height / 2 + 8 * scale))
+        gloss.addLine(to: CGPoint(x: center.x + width / 2 - 14 * scale, y: center.y - height / 2 + 8 * scale))
         context.stroke(gloss, with: .color(Color.white.opacity(0.45)), lineWidth: 1.5)
     }
 

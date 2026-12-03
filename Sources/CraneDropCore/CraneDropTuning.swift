@@ -68,7 +68,7 @@ public enum CraneTuning {
     public static let lengthSlack = 1.25
     /// If the sway has not calmed by here, the cable drops anyway.
     public static let forceDrop = 4.2
-    /// If the block has not taken the slot by here, it is seated.
+    /// Seconds after the current drop starts. A later drag gets this whole window again.
     public static let forceSeat = 6.4
 
     public static let heroLift = 56.0

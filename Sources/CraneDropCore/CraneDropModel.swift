@@ -147,12 +147,20 @@ public struct CraneDropModel: Equatable, Sendable {
         )
     }
 
+    /// 1 for ONYX. Longer words shrink the cell, and the stone draws at this scale.
+    public var letterScale: Double {
+        guard let cell = letters.first?.rect.width, CraneTuning.cellWidth > 0 else { return 1 }
+        return cell / CraneTuning.cellWidth
+    }
+
     public var blockRect: CraneRect {
-        CraneRect(
-            x: blockCenter.x - CraneTuning.blockWidth / 2,
-            y: blockCenter.y - CraneTuning.blockHeight / 2,
-            width: CraneTuning.blockWidth,
-            height: CraneTuning.blockHeight
+        let width = CraneTuning.blockWidth * letterScale
+        let height = CraneTuning.blockHeight * letterScale
+        return CraneRect(
+            x: blockCenter.x - width / 2,
+            y: blockCenter.y - height / 2,
+            width: width,
+            height: height
         )
     }
 
@@ -197,7 +205,7 @@ public struct CraneDropModel: Equatable, Sendable {
     }
 
     public var segments: [CraneSegment] {
-        CraneLattice.segments(jibAngle: jibAngle, trolley: trolley, reach: jibReach, block: blockCenter)
+        CraneLattice.segments(jibAngle: jibAngle, trolley: trolley, reach: jibReach, block: blockCenter, scale: letterScale)
     }
 
     public var ctaRect: CraneRect {
@@ -343,7 +351,7 @@ public struct CraneDropModel: Equatable, Sendable {
                     beginDrop()
                 }
             case .drop:
-                if landed || elapsed >= CraneTuning.forceSeat {
+                if landed || elapsed - dropAt >= CraneTuning.forceSeat {
                     events.append(contentsOf: snapSeat())
                 }
             case .seated:

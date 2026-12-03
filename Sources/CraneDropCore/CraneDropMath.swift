@@ -112,17 +112,29 @@ public enum CraneWord {
         return glyphs.count / 2
     }
 
+    /// Largest cell that keeps every glyph between the mast clearance and the right inset,
+    /// with the stone centre at least 64 points clear of the mast. ONYX still uses the full cell.
+    public static func fittedCell(count: Int, stoneIndex: Int) -> Double {
+        let n = Double(max(count, 1))
+        let right = CraneTuning.sceneWidth - 16
+        let widthLimit = (right - CraneTuning.wordClear) / n
+        let afterStone = n - Double(stoneIndex) - 0.5
+        let stoneLimit = (right - (CraneTuning.mastX + 64)) / afterStone
+        return min(CraneTuning.cellWidth, min(widthLimit, stoneLimit))
+    }
+
     public static func layout(word: String) -> CraneLayout {
         let glyphs = glyphs(of: word)
         let count = glyphs.count
-        let width = Double(count) * CraneTuning.cellWidth
+        let index = stoneIndex(glyphs)
+        let cell = fittedCell(count: count, stoneIndex: index)
+        let width = Double(count) * cell
         var origin = (CraneTuning.sceneWidth - width) / 2
         if origin < CraneTuning.wordClear { origin = CraneTuning.wordClear }
         if origin + width > CraneTuning.sceneWidth - 16 {
             origin = CraneTuning.sceneWidth - 16 - width
         }
-        let index = stoneIndex(glyphs)
-        var stoneX = origin + (Double(index) + 0.5) * CraneTuning.cellWidth
+        var stoneX = origin + (Double(index) + 0.5) * cell
         let minStone = CraneTuning.mastX + 64
         if stoneX < minStone {
             origin += minStone - stoneX
@@ -132,9 +144,9 @@ public enum CraneWord {
         var letters: [CraneLetter] = []
         for (offset, glyph) in glyphs.enumerated() {
             let rect = CraneRect(
-                x: origin + Double(offset) * CraneTuning.cellWidth,
+                x: origin + Double(offset) * cell,
                 y: CraneTuning.wordTop,
-                width: CraneTuning.cellWidth,
+                width: cell,
                 height: CraneTuning.cellHeight
             )
             letters.append(CraneLetter(glyph: glyph, rect: rect, isStone: offset == index))
@@ -221,7 +233,7 @@ public struct CraneSegment: Equatable, Sendable {
 
 /// The tower, the jib and the cables, as line segments. No stored mesh: every frame is this function.
 public enum CraneLattice {
-    public static func segments(jibAngle: Double, trolley: Double, reach jibReach: Double, block: Vec2) -> [CraneSegment] {
+    public static func segments(jibAngle: Double, trolley: Double, reach jibReach: Double, block: Vec2, scale: Double = 1) -> [CraneSegment] {
         var out: [CraneSegment] = []
         let top = CraneTuning.mastTopY
         let base = CraneTuning.mastBaseY
@@ -297,15 +309,15 @@ public enum CraneLattice {
         let alongBot = botRoot + dir * trolley
         out.append(CraneSegment(x1: alongTop.x, y1: alongTop.y, x2: alongBot.x, y2: alongBot.y, role: .jib))
 
-        let hook = Vec2(block.x, block.y - CraneTuning.blockHeight / 2 - 8)
+        let hook = Vec2(block.x, block.y - CraneTuning.blockHeight / 2 * scale - 8 * scale)
         let fallA = pivot + dir * 4.5
         let fallB = pivot - dir * 4.5
         out.append(CraneSegment(x1: fallA.x, y1: fallA.y, x2: hook.x, y2: hook.y, role: .cable))
         out.append(CraneSegment(x1: fallB.x, y1: fallB.y, x2: hook.x, y2: hook.y, role: .cable))
-        let hookBottom = hook.y + 10
-        out.append(CraneSegment(x1: hook.x - 7, y1: hook.y + 2, x2: hook.x - 7, y2: hookBottom, role: .hook))
-        out.append(CraneSegment(x1: hook.x - 7, y1: hookBottom, x2: hook.x + 7, y2: hookBottom, role: .hook))
-        out.append(CraneSegment(x1: hook.x + 7, y1: hookBottom, x2: hook.x + 7, y2: hook.y + 2, role: .hook))
+        let hookBottom = hook.y + 10 * scale
+        out.append(CraneSegment(x1: hook.x - 7 * scale, y1: hook.y + 2 * scale, x2: hook.x - 7 * scale, y2: hookBottom, role: .hook))
+        out.append(CraneSegment(x1: hook.x - 7 * scale, y1: hookBottom, x2: hook.x + 7 * scale, y2: hookBottom, role: .hook))
+        out.append(CraneSegment(x1: hook.x + 7 * scale, y1: hookBottom, x2: hook.x + 7 * scale, y2: hook.y + 2 * scale, role: .hook))
         return out
     }
 }

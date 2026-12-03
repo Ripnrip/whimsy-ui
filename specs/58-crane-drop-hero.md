@@ -16,7 +16,7 @@ A second initializer takes a `cta` view and replaces that button. The crane, the
 
 The values live on `CraneTuning` and are copied in `webports/cranedrophero-core.mjs`. `Tests/CraneDropCoreTests/Fixtures/golden-trace.txt` is the trace both the Swift tests and the JS port match.
 
-- Canvas 390 × 844. Mast at x 58, top y 140. Letter cells are 54 × 86 from y 400, tight enough that the stone reads as the O. ONYX's O is the first glyph, centred at (122, 443).
+- Canvas 390 × 844. Mast at x 58, top y 140. Letter cells are 54 × 86 from y 400 when the word fits, tight enough that the stone reads as the O. A longer word shrinks the cell so every glyph stays between the mast clearance and 16 points from the right edge, and the stone centre stays at least 64 points right of the mast. ONYX's O is the first glyph, centred at (122, 443). The drawn letters and the stone scale with that cell.
 - Hang length 168. Seat length 303, the distance from the mast top down to that slot. Gravity 2100. Damping 1.35 per second.
 - The jib starts at −0.78 rad and eases home over 1.05 s. The block sways until 2.3 s, then the cable eases to the slot over 0.9 s.
 - A drag may pull the block 130 points sideways. Release damps the pendulum and starts the drop.
@@ -25,7 +25,7 @@ The values live on `CraneTuning` and are copied in `webports/cranedrophero-core.
 
 ## Behaviour
 
-The block is a pendulum, θ = 0 straight down, on a cable whose length eases with a smoothstep. Energy is ½(Lω)² + gL(1 − cos θ). Damping makes that fall. When the cable is at the seat and the angle and rate are small, the block snaps onto the slot. A deadline seats it if the sway has not calmed. Scroll then eases from 0 to 1 and the counters follow. Reduce Motion starts seated, with the band in place and the counters already final.
+The block is a pendulum, θ = 0 straight down, on a cable whose length eases with a smoothstep. Energy is ½(Lω)² + gL(1 − cos θ). Damping makes that fall. When the cable is at the seat and the angle and rate are small, the block snaps onto the slot. If it has not taken the slot within 6.4 s of the current drop (`elapsed - dropAt`), it is seated. A drag held past the opening clock, or a second lift, starts that window again, so the release still eases the cable. Scroll then eases from 0 to 1 and the counters follow. Reduce Motion starts seated, with the band in place and the counters already final.
 
 ## Accessibility
 

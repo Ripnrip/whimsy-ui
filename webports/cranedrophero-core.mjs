@@ -215,16 +215,27 @@ export function stoneIndex(glyphs) {
   return Math.floor(glyphs.length / 2);
 }
 
+export function fittedCell(count, index) {
+  const n = Math.max(count, 1);
+  const right = TUNING.sceneWidth - 16;
+  const wordClear = TUNING.mastX + TUNING.mastHalf + 20;
+  const widthLimit = (right - wordClear) / n;
+  const afterStone = n - index - 0.5;
+  const stoneLimit = (right - (TUNING.mastX + 64)) / afterStone;
+  return Math.min(TUNING.cellWidth, widthLimit, stoneLimit);
+}
+
 export function layoutWord(word) {
   const glyphs = glyphsOf(word);
   const count = glyphs.length;
-  const width = count * TUNING.cellWidth;
+  const index = stoneIndex(glyphs);
+  const cell = fittedCell(count, index);
+  const width = count * cell;
   const wordClear = TUNING.mastX + TUNING.mastHalf + 20;
   let origin = (TUNING.sceneWidth - width) / 2;
   if (origin < wordClear) origin = wordClear;
   if (origin + width > TUNING.sceneWidth - 16) origin = TUNING.sceneWidth - 16 - width;
-  const index = stoneIndex(glyphs);
-  let stoneX = origin + (index + 0.5) * TUNING.cellWidth;
+  let stoneX = origin + (index + 0.5) * cell;
   const minStone = TUNING.mastX + 64;
   if (stoneX < minStone) {
     origin += minStone - stoneX;
@@ -234,9 +245,9 @@ export function layoutWord(word) {
   const letters = glyphs.map((glyph, offset) => ({
     glyph,
     rect: {
-      x: origin + offset * TUNING.cellWidth,
+      x: origin + offset * cell,
       y: TUNING.wordTop,
-      width: TUNING.cellWidth,
+      width: cell,
       height: TUNING.cellHeight,
     },
     isStone: offset === index,
@@ -254,7 +265,7 @@ function seg(x1, y1, x2, y2, role) {
   return { x1, y1, x2, y2, role };
 }
 
-export function latticeSegments(jibAngle, trolley, jibReach, block) {
+export function latticeSegments(jibAngle, trolley, jibReach, block, scale = 1) {
   const out = [];
   const top = TUNING.mastTopY;
   const base = TUNING.mastBaseY;
@@ -322,15 +333,15 @@ export function latticeSegments(jibAngle, trolley, jibReach, block) {
   const alongTop = add(topRoot, mul(dir, trolley));
   const alongBot = add(botRoot, mul(dir, trolley));
   out.push(seg(alongTop.x, alongTop.y, alongBot.x, alongBot.y, 1));
-  const hook = { x: block.x, y: block.y - TUNING.blockHeight / 2 - 8 };
+  const hook = { x: block.x, y: block.y - (TUNING.blockHeight / 2) * scale - 8 * scale };
   const fallA = add(pivot, mul(dir, 4.5));
   const fallB = add(pivot, mul(dir, -4.5));
   out.push(seg(fallA.x, fallA.y, hook.x, hook.y, 2));
   out.push(seg(fallB.x, fallB.y, hook.x, hook.y, 2));
-  const hookBottom = hook.y + 10;
-  out.push(seg(hook.x - 7, hook.y + 2, hook.x - 7, hookBottom, 3));
-  out.push(seg(hook.x - 7, hookBottom, hook.x + 7, hookBottom, 3));
-  out.push(seg(hook.x + 7, hookBottom, hook.x + 7, hook.y + 2, 3));
+  const hookBottom = hook.y + 10 * scale;
+  out.push(seg(hook.x - 7 * scale, hook.y + 2 * scale, hook.x - 7 * scale, hookBottom, 3));
+  out.push(seg(hook.x - 7 * scale, hookBottom, hook.x + 7 * scale, hookBottom, 3));
+  out.push(seg(hook.x + 7 * scale, hookBottom, hook.x + 7 * scale, hook.y + 2 * scale, 3));
   return out;
 }
 
@@ -545,8 +556,13 @@ export function jibReach(model) {
   return Math.max(TUNING.jibLength, end - TUNING.mastX + 12);
 }
 
+export function letterScale(model) {
+  const cell = model.letters[0]?.rect.width ?? TUNING.cellWidth;
+  return TUNING.cellWidth > 0 ? cell / TUNING.cellWidth : 1;
+}
+
 export function segmentsOf(model) {
-  return latticeSegments(jibAngle(model), model.trolley, jibReach(model), blockCenter(model));
+  return latticeSegments(jibAngle(model), model.trolley, jibReach(model), blockCenter(model), letterScale(model));
 }
 
 function driveAngle(model) {
@@ -583,7 +599,7 @@ function modelSubstep(model, h) {
     } else if (model.phase === "drop") {
       const near = Math.abs(model.pendulum.length - model.seatLength) <= TUNING.lengthSlack;
       const landed = near && Math.abs(model.pendulum.theta) < TUNING.seatAngle && Math.abs(model.pendulum.omega) < TUNING.seatOmega;
-      if (landed || model.elapsed >= TUNING.forceSeat) snapSeat(model);
+      if (landed || model.elapsed - model.dropAt >= TUNING.forceSeat) snapSeat(model);
     }
   }
   if (model.phase === "seated") advancePendulum(model.pendulum, h);
@@ -643,10 +659,11 @@ export function setScroll(model, value) {
 export function hitKind(model, point) {
   const block = blockCenter(model);
   const lift = heroLift(model);
-  const left = block.x - TUNING.blockWidth / 2 - 20;
-  const top = block.y - lift - TUNING.blockHeight / 2 - 36;
-  const right = left + TUNING.blockWidth + 40;
-  const bottom = top + TUNING.blockHeight + 48;
+  const scale = letterScale(model);
+  const left = block.x - (TUNING.blockWidth * scale) / 2 - 20;
+  const top = block.y - lift - (TUNING.blockHeight * scale) / 2 - 36;
+  const right = left + TUNING.blockWidth * scale + 40;
+  const bottom = top + TUNING.blockHeight * scale + 48;
   if (point.x >= left && point.x <= right && point.y >= top && point.y <= bottom) return "hook";
   const ctaX = (TUNING.sceneWidth - TUNING.ctaWidth) / 2;
   const ctaY = TUNING.wordTop + TUNING.cellHeight + TUNING.taglineGap + 28 - lift;
