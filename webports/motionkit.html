@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=390, initial-scale=1" />
+<title>Motion Kit</title>
+<style>
+  :root {
+    --paper: #f2f2f4;
+    --card: #ffffff;
+    --ink: #1c1c1e;
+    --secondary: #6e6e73;
+    --hairline: #e4e4e7;
+    --accent: #5c6bff;
+    --shade: #f3e6d4;
+    --brass: #c6a15b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #d8d8dc; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+  .stage {
+    width: 390px;
+    height: 844px;
+    background: var(--paper);
+    color: var(--ink);
+    overflow: hidden;
+    position: relative;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  .kicker {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--secondary);
+  }
+  h2 {
+    margin: 4px 0 0;
+    font-family: inherit;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .page { padding: 28px 22px 24px; height: 100%; }
+  .lamp { width: 100%; height: 100%; display: block; }
+  .card, .sheet {
+    position: absolute;
+    background: var(--card);
+    border: 1px solid var(--hairline);
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(28, 28, 30, 0.06);
+  }
+  .sheet { box-shadow: 0 18px 50px rgba(28, 28, 30, 0.16); }
+  .title { font-size: 26px; font-weight: 600; margin: 0; }
+  .sub { margin: 4px 0 0; color: var(--secondary); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; }
+  .copy { margin: 14px 0 0; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 15px; line-height: 1.4; }
+  .specs { display: flex; gap: 12px; margin-top: 16px; font-family: ui-sans-serif, system-ui, sans-serif; }
+  .specs b { display: block; font-size: 14px; }
+  .specs span { color: var(--secondary); font-size: 11px; letter-spacing: 0.04em; }
+  .close {
+    width: 32px; height: 32px; border-radius: 16px; background: var(--paper);
+    display: grid; place-items: center; font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 700;
+  }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,0.32); backdrop-filter: blur(8px); }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .row { display: flex; gap: 18px; align-items: flex-end; }
+  .digit {
+    width: 22px; height: 36px; overflow: hidden; position: relative;
+    font-family: ui-rounded, ui-sans-serif, system-ui, sans-serif;
+    font-size: 30px; font-weight: 560; font-variant-numeric: tabular-nums;
+  }
+  .digit span { position: absolute; left: 0; height: 36px; line-height: 36px; }
+  .dock { display: flex; justify-content: center; align-items: flex-end; gap: 14px; height: 150px; }
+  .dock button {
+    width: 48px; height: 48px; border-radius: 14px; background: var(--card);
+    border: 1px solid var(--hairline); font-size: 18px; position: relative;
+  }
+  .dock i {
+    position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%);
+    font-style: normal; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px;
+    background: var(--card); border: 1px solid var(--hairline); border-radius: 999px;
+    padding: 4px 8px; white-space: nowrap;
+  }
+  .glow-card { position: relative; margin-top: 36px; }
+  .glow {
+    position: absolute; inset: -18px 10px; border-radius: 40px; filter: blur(22px); background: var(--accent);
+  }
+  .trail {
+    position: relative; background: var(--card); border: 1px solid var(--hairline);
+    border-radius: 22px; min-height: 92px; display: grid; place-items: center; font-size: 22px;
+  }
+  .bead {
+    position: absolute; width: 10px; height: 10px; border-radius: 5px; background: var(--accent);
+    box-shadow: 0 0 10px var(--accent); margin: -5px 0 0 -5px;
+  }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chips span, .scheme span {
+    font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px;
+    padding: 7px 10px; border-radius: 999px; background: var(--paper);
+  }
+  .chips .on, .scheme .on { background: var(--ink); color: white; }
+  .scheme { display: flex; gap: 8px; }
+  .scheme span { flex: 1; text-align: center; }
+  .scheme .on { background: var(--accent); }
+  .panel {
+    background: var(--card); border: 1px solid var(--hairline); border-radius: 22px; padding: 18px;
+    font-family: ui-sans-serif, system-ui, sans-serif;
+  }
+  .panel h3 { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.14em; color: var(--secondary); font-weight: 600; }
+  .slider { height: 4px; background: var(--hairline); border-radius: 2px; margin: 8px 0 14px; position: relative; }
+  .slider b { position: absolute; top: -5px; width: 14px; height: 14px; border-radius: 7px; background: var(--accent); }
+  .meta { color: var(--secondary); font-size: 13px; }
+  .words { display: flex; font-size: 32px; font-weight: 600; }
+  .shimmer {
+    font-size: 28px; font-weight: 600; margin-top: 18px;
+    background: linear-gradient(90deg, var(--ink) 0%, var(--ink) 35%, var(--accent) 50%, var(--ink) 65%, var(--ink) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    background-size: 220% 100%;
+  }
+  #sheet { display: grid; grid-template-columns: repeat(4, 180px); gap: 12px 12px; background: #ececee; padding: 12px; width: max-content; }
+  .cell { width: 180px; }
+  .scaler { width: 390px; height: 844px; transform: scale(0.46); transform-origin: top left; }
+  .cell .frame { width: 179px; height: 388px; overflow: hidden; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+  .cell p { margin: 6px 0 0; font: 12px/1.3 ui-sans-serif, system-ui, sans-serif; color: #3a3a3c; }
+</style>
+</head>
+<body>
+<div id="stage" class="stage"></div>
+<div id="sheet" hidden></div>
+<script type="module">
+import {
+  TUNING, stepSpring, revealPose, staggerProgress, shimmerPhase, scrambleFrame,
+  morphDiff, digitPlan, dockLayout, trailAt, glowSample, DOCK_ITEMS,
+  magneticOffset, tiltAngles, blurStops, marqueeOffset,
+} from "./motionkit-core.mjs";
+
+const DURATION = 12.2;
+
+function approach(from, to, time, response, damping) {
+  let state = { value: from, velocity: 0 };
+  const steps = Math.max(0, Math.round(time / (1 / 60)));
+  for (let i = 0; i < steps; i += 1) state = stepSpring(state, to, 1 / 60, response, damping);
+  return Math.min(Math.max(state.value, 0), 1.2);
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function lamp() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 160 150");
+  svg.setAttribute("class", "lamp");
+  svg.innerHTML = `
+    <rect width="160" height="150" fill="#f7efe4"/>
+    <path d="M28 36 H132 L112 74 H48 Z" fill="#f3e6d4" stroke="#1c1c1e" stroke-opacity="0.55" stroke-width="1.4"/>
+    <rect x="77" y="74" width="6" height="42" fill="#c6a15b"/>
+    <ellipse cx="80" cy="122" rx="34" ry="8" fill="#c6a15b"/>
+  `;
+  return svg;
+}
+
+function header(index, title) {
+  const wrap = el("div");
+  wrap.append(el("div", "kicker", index), el("h2", "", title));
+  return wrap;
+}
+
+function dialogProgress(t) {
+  if (t < 0.35) return 0;
+  if (t < 1.55) return Math.min(approach(0, 1, t - 0.35, TUNING.smoothResponse, TUNING.smoothDamping), 1);
+  if (t < 2.15) return 1;
+  return Math.max(approach(1, 0, t - 2.15, TUNING.smoothResponse, TUNING.smoothDamping), 0);
+}
+
+function sceneDialog(t) {
+  const page = el("div", "page");
+  page.append(header("01", "Morphing Dialog"));
+  const field = el("div");
+  field.style.cssText = "position:relative;height:700px;margin-top:18px;";
+  const p = dialogProgress(t);
+  if (p > 0.04) {
+    const dim = el("div", "dim");
+    dim.style.opacity = String(Math.min(p, 1));
+    field.append(dim);
+  }
+  const card = { x: 48, y: 70, w: 250, h: 360, r: 18 };
+  const sheet = { x: 8, y: 0, w: 330, h: 640, r: 28 };
+  const f = {
+    x: card.x + (sheet.x - card.x) * p,
+    y: card.y + (sheet.y - card.y) * p,
+    w: card.w + (sheet.w - card.w) * p,
+    h: card.h + (sheet.h - card.h) * p,
+    r: card.r + (sheet.r - card.r) * p,
+  };
+  const box = el("div", p > 0.5 ? "sheet" : "card");
+  box.style.left = `${f.x}px`;
+  box.style.top = `${f.y}px`;
+  box.style.width = `${f.w}px`;
+  box.style.height = `${f.h}px`;
+  box.style.borderRadius = `${f.r}px`;
+  const pad = el("div");
+  pad.style.padding = "14px";
+  if (p > 0.55) {
+    const row = el("div");
+    row.style.cssText = "display:flex;justify-content:flex-end;";
+    row.append(el("div", "close", "×"));
+    pad.append(row);
+  }
+  const art = el("div");
+  const artH = 168 + (230 - 168) * p;
+  art.style.cssText = `height:${artH}px;border-radius:${14 + 8 * p}px;overflow:hidden;background:#f7efe4;`;
+  art.append(lamp());
+  pad.append(art, el("h3", "title", "EB27"), el("p", "sub", "Desk lamp"));
+  if (p > 0.72) {
+    pad.append(el("p", "copy", "Paper shade, turned stem, a base that sits flush. It throws a small pool of warm light."));
+    const specs = el("div", "specs");
+    for (const [k, v] of [["Height", "42 cm"], ["Shade", "Linen"], ["Cord", "Cloth"]]) {
+      const item = el("div");
+      item.append(el("span", "", k), el("b", "", v));
+      specs.append(item);
+    }
+    pad.append(specs);
+  }
+  box.append(pad);
+  field.append(box);
+  page.append(field);
+  return page;
+}
+
+function caption(text) {
+  const node = el("p", "sub", text);
+  node.style.margin = "18px 0 6px";
+  return node;
+}
+
+function sceneText(t) {
+  const page = el("div", "page");
+  page.append(header("02", "Text"));
+  const local = Math.max(0, t - 2.7);
+  const line = "Arrive quietly";
+  const words = el("div", "words");
+  [...line].forEach((glyph, index) => {
+    if (glyph === " ") {
+      words.append(el("span", "", "\u00a0"));
+      return;
+    }
+    const progress = staggerProgress(index, local, TUNING.defaultStagger, TUNING.revealDuration);
+    const pose = revealPose("fadeInBlur", progress);
+    const span = el("span", "", glyph);
+    span.style.opacity = String(pose.opacity);
+    span.style.filter = `blur(${pose.blur}px)`;
+    span.style.transform = `translateY(${pose.offsetY}px)`;
+    span.style.display = "inline-block";
+    words.append(span);
+  });
+  const shimmer = el("div", "shimmer", "A moving highlight");
+  const phase = shimmerPhase(local, TUNING.shimmerSpeed);
+  shimmer.style.backgroundPosition = `${(1 - phase) * 100}% 0`;
+  const scramble = el("div", "mono");
+  scramble.style.cssText = "font-size:28px;letter-spacing:0.08em;";
+  const step = Math.min(6, Math.floor(local / 0.12));
+  scramble.textContent = scrambleFrame("LUMEN", step, 6, TUNING.scrambleSeed);
+  const morph = el("div", "mono");
+  morph.style.cssText = "position:relative;height:40px;font-size:28px;letter-spacing:0.04em;";
+  const morphP = Math.min(Math.max(local / 0.7, 0), 1);
+  for (const span of morphDiff("Spring", "String")) {
+    const from = span.source < 0 ? span.destination : span.source;
+    const to = span.destination < 0 ? span.source : span.destination;
+    const node = el("span", "", span.glyph);
+    node.style.position = "absolute";
+    node.style.left = `${(from + (to - from) * morphP) * 18}px`;
+    const opacity = span.kind === "persist" ? 1 : span.kind === "enter" ? morphP : 1 - morphP;
+    node.style.opacity = String(opacity);
+    node.style.filter = span.kind === "persist" ? "none" : `blur(${(1 - opacity) * 6}px)`;
+    morph.append(node);
+  }
+  page.append(
+    caption("Text effect · fade in blur"), words,
+    caption("Text shimmer"), shimmer,
+    caption("Text scramble"), scramble,
+    caption("Text morph · Spring → String"), morph,
+  );
+  return page;
+}
+
+function digitWidth(column) {
+  if (column.rolls) return 22;
+  const mark = column.to === " " ? column.from : column.to;
+  if (mark === ",") return 10;
+  if (mark === "$" || mark === "%" || mark === "-") return 16;
+  return 12;
+}
+
+function roller(plan, progress) {
+  const row = el("div");
+  row.style.cssText = "display:flex;align-items:flex-end;height:40px;";
+  const line = 40;
+  for (const column of plan.columns) {
+    const clip = el("div");
+    clip.style.cssText = `width:${digitWidth(column)}px;height:${line}px;overflow:hidden;`;
+    const box = (value) => {
+      const node = el("div", "", value === " " ? "" : value);
+      node.style.cssText = `height:${line}px;line-height:${line}px;text-align:center;font:28px/${line}px ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;font-weight:560;`;
+      return node;
+    };
+    if (column.rolls) {
+      const reel = el("div");
+      reel.style.transform = `translateY(${-progress * line}px)`;
+      reel.append(box(column.from), box(column.to));
+      clip.append(reel);
+    } else {
+      clip.append(box(progress < 0.5 ? column.from : column.to));
+    }
+    row.append(clip);
+  }
+  return row;
+}
+
+function sceneNumbers(t) {
+  const page = el("div", "page");
+  page.append(header("05", "Animated Number"));
+  const local = Math.max(0, t - 4.4);
+  const progress = Math.min(Math.max(local / 0.75, 0), 1);
+  const examples = [
+    ["99 → 100", digitPlan(99, 100, "decimal")],
+    ["$1,299 → $1,300", digitPlan(1299, 1300, "currency")],
+    ["48% → 46%", digitPlan(48, 46, "percent")],
+  ];
+  for (const [label, plan] of examples) {
+    page.append(caption(label), roller(plan, progress));
+  }
+  return page;
+}
+
+function sceneDock(t) {
+  const page = el("div", "page");
+  page.append(header("06", "Dock"));
+  const local = Math.max(0, t - 5.8);
+  const pointer = 173 + Math.sin(local * 1.3) * 90;
+  const dock = el("div");
+  dock.style.cssText = "position:relative;height:160px;margin-top:36px;";
+  const slots = dockLayout(pointer, DOCK_ITEMS.length, 48, 14, 346);
+  DOCK_ITEMS.forEach((item, index) => {
+    const slot = slots[index];
+    const button = el("button", "", item.symbol);
+    button.style.cssText = `position:absolute;left:${slot.minX}px;bottom:8px;width:${slot.width}px;height:${slot.width}px;border-radius:16px;background:#fff;border:1px solid #e4e4e7;font-size:${Math.round(18 * slot.scale)}px;display:grid;place-items:center;overflow:visible;`;
+    if (Math.abs(pointer - slot.center) < slot.width / 2) {
+      const label = el("i", "", item.title);
+      label.style.cssText = `position:absolute;left:50%;bottom:${slot.width + 8}px;transform:translateX(-50%);font-style:normal;font-family:ui-sans-serif,system-ui,sans-serif;font-size:11px;background:#fff;border:1px solid #e4e4e7;border-radius:999px;padding:4px 8px;white-space:nowrap;`;
+      button.append(label);
+    }
+    dock.append(button);
+  });
+  const note = el("p", "sub", "Icons grow toward the pointer and shift apart so they do not overlap.");
+  note.style.marginTop = "8px";
+  page.append(dock, note);
+  return page;
+}
+
+function sceneTrail(t) {
+  const page = el("div", "page");
+  page.append(header("07", "Border and Glow"));
+  const local = Math.max(0, t - 7.0);
+  const wrap = el("div", "glow-card");
+  const glow = el("div", "glow");
+  const sample = glowSample("breathe", local, false);
+  glow.style.opacity = String(sample.opacity);
+  const card = el("div", "trail");
+  card.style.width = `${TUNING.trailWidth}px`;
+  card.style.height = "120px";
+  card.append(el("div", "", "EB27"));
+  const point = trailAt(TUNING.trailWidth, 120, TUNING.trailRadius, local, TUNING.trailDuration);
+  const bead = el("div", "bead");
+  bead.style.left = `${point.x}px`;
+  bead.style.top = `${point.y}px`;
+  card.append(bead);
+  wrap.append(glow, card);
+  const note = el("p", "sub", "A light walks the rounded border. The glow breathes behind it.");
+  note.style.marginTop = "22px";
+  page.append(wrap, note);
+  return page;
+}
+
+function sceneMagnet(t) {
+  const page = el("div", "page");
+  page.append(header("08", "Magnetic and Tilt"));
+  const local = Math.max(0, t - 8.0);
+  const dx = Math.sin(local * 1.1) * 46;
+  const dy = Math.cos(local * 0.9) * 22;
+  const pull = magneticOffset(dx, dy);
+  const tilt = tiltAngles(dx, dy, 150, 120);
+  const row = el("div");
+  row.style.cssText = "display:flex;gap:16px;margin-top:48px;";
+  const magnet = el("div", "trail", "Magnetic");
+  magnet.style.cssText = "flex:1;height:120px;display:grid;place-items:center;background:#fff;border:1px solid #e4e4e7;border-radius:18px;";
+  magnet.style.transform = `translate(${pull.x}px, ${pull.y}px)`;
+  const tilted = el("div");
+  tilted.style.cssText = "flex:1;height:120px;display:grid;place-items:center;background:#fff;border:1px solid #e4e4e7;border-radius:18px;position:relative;overflow:hidden;";
+  tilted.style.transform = `perspective(600px) rotateX(${tilt.pitch}deg) rotateY(${tilt.yaw}deg)`;
+  const sheen = el("div");
+  const sx = 50 + (dx / 150) * 40;
+  const sy = 40 + (dy / 120) * 30;
+  sheen.style.cssText = `position:absolute;inset:0;background:radial-gradient(circle at ${sx}% ${sy}%, rgba(255,255,255,0.55), transparent 58%);pointer-events:none;`;
+  tilted.append(sheen, el("span", "", "Tilt"));
+  row.append(magnet, tilted);
+  const note = el("p", "sub", "The card pulls toward the drag, and the other tilts with a sheen.");
+  note.style.marginTop = "28px";
+  page.append(row, note);
+  return page;
+}
+
+function sceneBlur(t) {
+  const page = el("div", "page");
+  page.append(header("09", "Blur and Marquee"));
+  const local = Math.max(0, t - 9.1);
+  const card = el("div");
+  card.style.cssText = "position:relative;margin-top:28px;background:#fff;border:1px solid #e4e4e7;border-radius:18px;padding:18px 16px 28px;min-height:140px;overflow:hidden;font-size:15px;line-height:1.45;";
+  card.append(el("div", "", "The edge softens as the page passes under it. The frost is strongest at the rim and fades inward."));
+  const band = el("div");
+  const stops = blurStops("bottom", 28);
+  const gradient = stops.map((stop) => `rgba(242,242,244,${stop.radius / 28}) ${stop.location * 100}%`).join(", ");
+  band.style.cssText = `position:absolute;left:0;right:0;bottom:0;height:72px;background:linear-gradient(to bottom, ${gradient});filter:blur(6px);pointer-events:none;`;
+  card.append(band);
+  const marquee = el("div");
+  marquee.style.cssText = "margin-top:22px;overflow:hidden;height:28px;white-space:nowrap;font:13px/28px ui-monospace,Menlo,monospace;color:#6e6e73;";
+  const hovering = local > 0.7 && local < 1.15;
+  const x = marqueeOffset(local, TUNING.marqueeDistance, TUNING.marqueeSpeed, hovering, TUNING.marqueeHover, 1);
+  const track = el("div", "", "MOTION  ·  SPRING  ·  STAGGER  ·  QUIET  ·  MOTION  ·  SPRING  ·  STAGGER  ·  QUIET  ·  ");
+  track.style.transform = `translateX(${-x}px)`;
+  marquee.append(track);
+  const note = el("p", "sub", hovering ? "The marquee slows while pressed." : "A frost sits on the lower edge. The line keeps moving.");
+  page.append(card, marquee, note);
+  return page;
+}
+
+function scenePanels(t) {
+  const page = el("div", "page");
+  page.append(header("10", "Panels"));
+  const local = Math.max(0, t - 10.2);
+  const titles = ["Overview", "Materials", "Shipping"];
+  const copy = [
+    "A compact lamp for a desk. The shade is paper and the stem is brass.",
+    "Linen shade, cloth cord, a base that sits flush.",
+    "Ships in a small crate. No assembly.",
+  ];
+  const index = Math.min(2, Math.floor(local / 0.45));
+  const chips = el("div", "chips");
+  chips.style.marginTop = "22px";
+  titles.forEach((title, chip) => chips.append(el("span", chip === index ? "on" : "", title)));
+  const body = el("p", "", copy[index]);
+  body.style.cssText = "font-size:15px;line-height:1.45;margin:16px 0 0;";
+  const open = local > 0.35;
+  const disclosure = el("div");
+  disclosure.style.cssText = "margin-top:22px;border-top:1px solid #e4e4e7;padding-top:12px;";
+  const title = el("div", "", `How the spring settles  ${open ? "▾" : "▸"}`);
+  title.style.fontWeight = "600";
+  disclosure.append(title);
+  if (open) {
+    const detail = el("p", "sub", "Smooth damping arrives without passing the target. Bouncy damping goes past it, then comes back.");
+    detail.style.marginTop = "8px";
+    disclosure.append(detail);
+  }
+  page.append(chips, body, disclosure);
+  return page;
+}
+
+function sceneSettings() {
+  const page = el("div", "page");
+  page.append(header("", "Motion"));
+  const panel = el("div", "panel");
+  panel.append(el("h3", "", "MOTION"));
+  const chips = el("div", "chips");
+  for (const name of ["Snappy", "Smooth", "Bouncy", "Custom"]) {
+    chips.append(el("span", name === "Smooth" ? "on" : "", name));
+  }
+  panel.append(chips);
+  panel.append(slider("Speed", "1.00×", 0.33));
+  panel.append(slider("Stagger", "45 ms", 0.38));
+  panel.append(el("p", "meta", "Response 0.55 s · damping 1.00"));
+  const scheme = el("div", "scheme");
+  scheme.append(el("span", "on", "Light"), el("span", "", "Dark"));
+  scheme.style.marginTop = "14px";
+  panel.append(scheme);
+  panel.style.marginTop = "22px";
+  page.append(panel);
+  return page;
+}
+
+function slider(title, caption, at) {
+  const block = el("div");
+  block.style.marginTop = "14px";
+  const top = el("div");
+  top.style.cssText = "display:flex;justify-content:space-between;font-size:14px;";
+  top.append(el("span", "", title), el("span", "mono", caption));
+  const bar = el("div", "slider");
+  const knob = el("b");
+  knob.style.left = `${at * 100}%`;
+  bar.append(knob);
+  block.append(top, bar);
+  return block;
+}
+
+function renderScene(t) {
+  if (t < 2.7) return sceneDialog(t);
+  if (t < 4.4) return sceneText(t);
+  if (t < 5.8) return sceneNumbers(t);
+  if (t < 7.0) return sceneDock(t);
+  if (t < 8.0) return sceneTrail(t);
+  if (t < 9.1) return sceneMagnet(t);
+  if (t < 10.2) return sceneBlur(t);
+  if (t < 11.3) return scenePanels(t);
+  return sceneSettings();
+}
+
+function mount(t) {
+  const stage = document.getElementById("stage");
+  stage.replaceChildren(renderScene(t));
+}
+
+const stills = [
+  [0.15, "Dialog closed"],
+  [1.45, "Dialog open"],
+  [2.4, "Dialog closing"],
+  [4.15, "Text effects"],
+  [5.55, "Numbers settled"],
+  [6.4, "Dock"],
+  [7.5, "Border and glow"],
+  [8.55, "Magnetic and tilt"],
+  [9.6, "Blur and marquee"],
+  [10.9, "Panels"],
+  [11.7, "Settings"],
+];
+
+window.renderAt = mount;
+window.__demoDuration = DURATION;
+window.renderSheet = () => {
+  const sheet = document.getElementById("sheet");
+  sheet.hidden = false;
+  sheet.replaceChildren();
+  for (const [time, label] of stills) {
+    const cell = el("div", "cell");
+    const frame = el("div", "frame");
+    const scaler = el("div", "scaler");
+    const scene = renderScene(time);
+    scene.classList.add("stage");
+    scaler.append(scene);
+    frame.append(scaler);
+    cell.append(frame, el("p", "", label));
+    sheet.append(cell);
+  }
+  return { width: 780, height: 1320 };
+};
+
+mount(0.15);
+window.__ready = true;
+</script>
+</body>
+</html>
