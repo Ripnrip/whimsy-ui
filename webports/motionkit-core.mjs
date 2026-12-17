@@ -232,21 +232,32 @@ export function morphDiff(source, destination) {
   return [...persists, ...exits, ...enters];
 }
 
-function digitBody(absolute, fractionDigits) {
+function groupThousands(digits, enabled) {
+  if (!enabled || digits.length <= 3) return digits;
+  let out = "";
+  const chars = [...digits].reverse();
+  chars.forEach((character, offset) => {
+    if (offset > 0 && offset % 3 === 0) out = `,${out}`;
+    out = character + out;
+  });
+  return out;
+}
+
+function digitBody(absolute, fractionDigits, grouped = false) {
   const digits = Math.min(Math.max(fractionDigits, 0), 6);
   const capped = Math.min(absolute, 999_999_999);
-  if (digits === 0) return String(Math.round(capped));
+  if (digits === 0) return groupThousands(String(Math.round(capped)), grouped);
   const scale = 10 ** digits;
   const scaled = Math.round(capped * scale);
   const whole = Math.floor(scaled / scale);
   const fraction = scaled % scale;
-  return `${whole}.${String(fraction).padStart(digits, "0")}`;
+  return `${groupThousands(String(whole), grouped)}.${String(fraction).padStart(digits, "0")}`;
 }
 
 function numberParts(value, style, fractionDigits = 0) {
   const safe = Number.isFinite(value) ? value : 0;
   const negative = safe < 0;
-  const body = digitBody(Math.abs(safe), fractionDigits);
+  const body = digitBody(Math.abs(safe), fractionDigits, style === "currency");
   if (style === "currency") return { prefix: "$", negative, body, suffix: "" };
   if (style === "percent") return { prefix: "", negative, body, suffix: "%" };
   return { prefix: "", negative, body, suffix: "" };
@@ -284,6 +295,46 @@ export function digitPlan(from, to, style, fractionDigits = 0) {
     fromText: columns.map((column) => column.from).join(""),
     toText: columns.map((column) => column.to).join(""),
   };
+}
+
+export function dockLayout(pointer, count, icon = TUNING.dockIcon, gap = 14, containerWidth = 346, peak = TUNING.dockPeak, influence = TUNING.dockInfluence) {
+  const side = Math.max(Number.isFinite(icon) ? icon : 0, 1);
+  const spacing = Math.max(Number.isFinite(gap) ? gap : 0, 0);
+  const container = Math.max(Number.isFinite(containerWidth) ? containerWidth : 0, 0);
+  if (count <= 0 || container <= 0) return [];
+  const restTotal = count * side + Math.max(count - 1, 0) * spacing;
+  const restOrigin = (container - restTotal) / 2;
+  const scales = Array.from({ length: count }, (_, index) => {
+    if (!Number.isFinite(pointer)) return 1;
+    const restCenter = restOrigin + index * (side + spacing) + side / 2;
+    return dockScale(pointer - restCenter, peak, influence);
+  });
+  const widths = (factor) => scales.map((value) => side * (1 + (value - 1) * factor));
+  const total = (sized) => sized.reduce((sum, width) => sum + width, 0) + Math.max(count - 1, 0) * spacing;
+  let factor = 1;
+  let sized = widths(factor);
+  if (total(sized) > container) {
+    let low = 0;
+    let high = 1;
+    for (let step = 0; step < 24; step += 1) {
+      const mid = (low + high) / 2;
+      if (total(widths(mid)) > container) high = mid;
+      else low = mid;
+    }
+    factor = low;
+    sized = widths(factor);
+  }
+  if (total(sized) > container) {
+    const room = Math.max(container - Math.max(count - 1, 0) * spacing, 0);
+    const fitted = room / count;
+    sized = Array.from({ length: count }, () => fitted);
+  }
+  let cursor = (container - total(sized)) / 2;
+  return sized.map((width) => {
+    const slot = { minX: cursor, width, scale: width / side, center: cursor + width / 2, maxX: cursor + width };
+    cursor += width + spacing;
+    return slot;
+  });
 }
 
 export function dockScale(distance, peak = TUNING.dockPeak, influence = TUNING.dockInfluence) {

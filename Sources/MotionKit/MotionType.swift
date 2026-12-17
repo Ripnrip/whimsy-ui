@@ -313,7 +313,7 @@ public struct AnimatedNumber: View {
     }
 
     private var digitFont: Font {
-        .system(size: 28, weight: .medium, design: .rounded).monospacedDigit()
+        .system(size: 28, weight: .medium).monospacedDigit()
     }
 
     private var plan: DigitRollPlan {
@@ -331,7 +331,7 @@ public struct AnimatedNumber: View {
     }
 
     private func row(progress: Double) -> some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .center, spacing: 0) {
             ForEach(Array(plan.columns.enumerated()), id: \.offset) { _, column in
                 columnView(column, progress: progress)
             }
@@ -340,26 +340,40 @@ public struct AnimatedNumber: View {
         .foregroundStyle(MotionPaint.color(MotionPaint.palette(for: settings).ink))
     }
 
+    /// One column. Digits roll inside a fixed line-height mask with a little
+    /// padding so the glyph is not sliced. Prefix and suffix sit on that same line.
     private func columnView(_ column: DigitColumn, progress: Double) -> some View {
-        let width: CGFloat = column.rolls ? 17 : 14
-        let height: CGFloat = 34
+        let line: CGFloat = 40
+        let width = columnWidth(column)
         return ZStack(alignment: .top) {
             if column.rolls {
                 VStack(spacing: 0) {
-                    Text(column.from).frame(height: height)
-                    Text(column.to).frame(height: height)
+                    glyph(column.from, line: line, width: width)
+                    glyph(column.to, line: line, width: width)
                 }
-                .offset(y: -CGFloat(progress) * height)
+                .offset(y: -CGFloat(progress) * line)
             } else {
-                ZStack {
-                    Text(column.from).opacity(1 - progress)
-                    Text(column.to).opacity(progress)
-                }
-                .frame(height: height)
+                glyph(progress < 0.5 ? column.from : column.to, line: line, width: width)
             }
         }
-        .frame(width: width, height: height)
+        .frame(width: width, height: line, alignment: .top)
         .clipped()
+    }
+
+    private func glyph(_ text: String, line: CGFloat, width: CGFloat) -> some View {
+        Text(text == " " ? " " : text)
+            .font(digitFont)
+            .monospacedDigit()
+            .lineLimit(1)
+            .frame(width: width, height: line, alignment: .center)
+    }
+
+    private func columnWidth(_ column: DigitColumn) -> CGFloat {
+        if column.rolls { return 20 }
+        let mark = column.to == " " ? column.from : column.to
+        if mark == "," { return 8 }
+        if mark == "$" || mark == "%" || mark == "-" { return 16 }
+        return 12
     }
 }
 

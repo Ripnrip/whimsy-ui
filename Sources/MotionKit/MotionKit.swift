@@ -95,7 +95,7 @@ struct MotionBlock<Content: View>: View {
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(MotionPaint.color(colors.secondary))
                 Text(title)
-                    .font(.system(size: 22, weight: .semibold, design: .serif))
+                    .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(MotionPaint.color(colors.ink))
                 Spacer(minLength: 8)
                 MotionReplay(title: title, action: replay)
@@ -244,7 +244,9 @@ public struct MotionKitShowcase: View {
     @State private var shimmerTrigger = 0
     @State private var scrambleTrigger = 0
     @State private var morphTrigger = 0
-    @State private var amount = 99.0
+    @State private var plain = 100.0
+    @State private var money = 1300.0
+    @State private var percent = 46.0
     @State private var dockNote = "Choose an icon"
     @State private var glowMode: GlowMode = .breathe
     @State private var tab = 0
@@ -258,7 +260,7 @@ public struct MotionKitShowcase: View {
             VStack(alignment: .leading, spacing: 32) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Motion Kit")
-                        .font(.system(size: 34, weight: .semibold, design: .serif))
+                        .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(MotionPaint.color(colors.ink))
                     Text("Ten quiet primitives. Springs, not timelines.")
                         .font(.system(size: 15))
@@ -270,11 +272,11 @@ public struct MotionKitShowcase: View {
                 }
                 MotionBlock(index: "02", title: "Text Effect", replay: { textTrigger += 1 }) {
                     TextEffect("Arrive quietly", unit: .character, preset: .fadeInBlur, trigger: textTrigger)
-                        .font(.system(size: 28, weight: .semibold, design: .serif))
+                        .font(.system(size: 28, weight: .semibold, design: .default))
                 }
                 MotionBlock(index: "03", title: "Text Shimmer", replay: { shimmerTrigger += 1 }) {
                     TextShimmer("A moving highlight", trigger: shimmerTrigger)
-                        .font(.system(size: 28, weight: .semibold, design: .serif))
+                        .font(.system(size: 28, weight: .semibold, design: .default))
                 }
                 MotionBlock(index: "04", title: "Scramble and Morph", replay: {
                     scrambleTrigger += 1
@@ -286,11 +288,12 @@ public struct MotionKitShowcase: View {
                     }
                 }
                 MotionBlock(index: "05", title: "Animated Number", replay: { cycleAmount() }) {
-                    HStack(alignment: .firstTextBaseline, spacing: 18) {
-                        AnimatedNumber(value: amount, format: .decimal)
-                        AnimatedNumber(value: amount, format: .currency)
-                        AnimatedNumber(value: amount, format: .percent)
+                    VStack(alignment: .leading, spacing: 18) {
+                        numberLine("99 → 100", AnimatedNumber(value: plain, format: .decimal))
+                        numberLine("$1,299 → $1,300", AnimatedNumber(value: money, format: .currency))
+                        numberLine("48% → 46%", AnimatedNumber(value: percent, format: .percent))
                     }
+                    .padding(.top, 8)
                 }
                 MotionBlock(index: "06", title: "Dock", replay: { dockNote = "Choose an icon" }) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -306,7 +309,7 @@ public struct MotionKitShowcase: View {
                     GlowEffect(mode: glowMode) {
                         BorderTrail {
                             Text("EB27")
-                                .font(.system(size: 20, weight: .semibold, design: .serif))
+                                .font(.system(size: 20, weight: .semibold, design: .default))
                                 .frame(maxWidth: .infinity, minHeight: 72)
                         }
                     }
@@ -368,9 +371,19 @@ public struct MotionKitShowcase: View {
     }
 
     private func cycleAmount() {
-        let steps = [99.0, 100.0, 48.0, 1280.0, -12.0]
-        let next = steps.firstIndex(of: amount).map { steps[($0 + 1) % steps.count] } ?? 100
-        amount = next
+        plain = plain == 100 ? 99 : 100
+        money = money == 1300 ? 1299 : 1300
+        percent = percent == 46 ? 48 : 46
+    }
+
+    private func numberLine(_ caption: String, _ number: some View) -> some View {
+        let colors = MotionPaint.palette(for: settings)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(caption)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(MotionPaint.color(colors.secondary))
+            number
+        }
     }
 
     private func sampleCard(_ title: String, _ colors: MotionPalette) -> some View {

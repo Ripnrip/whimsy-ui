@@ -46,48 +46,54 @@ public struct MotionDock<Icon: View>: View {
     public var body: some View {
         let colors = MotionPaint.palette(for: settings)
         GeometryReader { proxy in
-            let iconSide: CGFloat = 48
-            let gap: CGFloat = 14
-            let count = CGFloat(max(items.count, 1))
-            let total = count * iconSide + CGFloat(max(items.count - 1, 0)) * gap
-            let origin = (proxy.size.width - total) / 2
-            HStack(spacing: gap) {
+            let slots = MotionDockMath.layout(
+                pointer: reduceMotion ? nil : pointer.map { Double($0) },
+                count: items.count,
+                icon: 48,
+                gap: 14,
+                containerWidth: Double(proxy.size.width)
+            )
+            ZStack(alignment: .topLeading) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    let center = origin + CGFloat(index) * (iconSide + gap) + iconSide / 2
-                    let distance = pointer.map { Double($0 - center) }
-                    let scale = scale(for: distance)
+                    let slot = slots.indices.contains(index) ? slots[index] : DockIconSlot(minX: 0, width: 48, scale: 1)
+                    let distance = pointer.map { Double($0) - slot.center }
                     let showLabel = labelVisible(distance: distance, pressed: pressed == item.id)
-                    VStack(spacing: 6) {
-                        Text(item.title)
-                            .font(.system(size: 11, weight: .medium))
+                    Button {
+                        onSelect?(item)
+                        MotionTick.soft()
+                    } label: {
+                        icon(item)
                             .foregroundStyle(MotionPaint.color(colors.ink))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(MotionPaint.color(colors.card), in: Capsule())
-                            .overlay(Capsule().stroke(MotionPaint.color(colors.hairline), lineWidth: 1))
-                            .opacity(showLabel ? 1 : 0)
-                            .accessibilityHidden(true)
-                        Button {
-                            onSelect?(item)
-                            MotionTick.soft()
-                        } label: {
-                            icon(item)
-                                .foregroundStyle(MotionPaint.color(colors.ink))
-                                .frame(width: iconSide, height: iconSide)
-                                .background(MotionPaint.color(colors.card), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .stroke(MotionPaint.color(colors.hairline), lineWidth: 1)
-                                )
-                                .scaleEffect(scale)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(item.title)
-                        .simultaneousGesture(
-                            LongPressGesture(minimumDuration: 0.35)
-                                .onEnded { _ in pressed = item.id }
-                        )
+                            .frame(width: 48, height: 48)
+                            .scaleEffect(slot.scale)
+                            .frame(width: slot.width, height: slot.width)
+                            .background(MotionPaint.color(colors.card), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .stroke(MotionPaint.color(colors.hairline), lineWidth: 1)
+                            )
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.title)
+                    .overlay(alignment: .top) {
+                        if showLabel {
+                            Text(item.title)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(MotionPaint.color(colors.ink))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(MotionPaint.color(colors.card), in: Capsule())
+                                .overlay(Capsule().stroke(MotionPaint.color(colors.hairline), lineWidth: 1))
+                                .fixedSize()
+                                .offset(y: -28)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .simultaneousGesture(
+                        LongPressGesture(minimumDuration: 0.35)
+                            .onEnded { _ in pressed = item.id }
+                    )
+                    .position(x: slot.center, y: proxy.size.height - 12 - slot.width / 2)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -105,7 +111,7 @@ public struct MotionDock<Icon: View>: View {
             }
             #endif
         }
-        .frame(height: 118)
+        .frame(height: 156)
         .onLongPressGesture(minimumDuration: 0.35) {
         } onPressingChanged: { pressing in
             if !pressing { pressed = nil }

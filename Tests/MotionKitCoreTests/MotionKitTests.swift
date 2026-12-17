@@ -157,6 +157,15 @@ struct MotionNumberTests {
         #expect(percent.columns.last == DigitColumn(from: "%", to: "%", rolls: false))
         #expect(percent.toText == "100%")
         #expect(MotionNumber.format(12.5, style: .decimal, fractionDigits: 1) == "12.5")
+        let grouped = MotionNumber.plan(from: 1299, to: 1300, style: .currency)
+        #expect(grouped.fromText == "$1,299")
+        #expect(grouped.toText == "$1,300")
+        #expect(grouped.columns.contains(DigitColumn(from: ",", to: ",", rolls: false)))
+        #expect(MotionNumber.format(1299, style: .currency) == "$1,299")
+        let percentDrop = MotionNumber.plan(from: 48, to: 46, style: .percent)
+        #expect(percentDrop.fromText == "48%")
+        #expect(percentDrop.toText == "46%")
+        #expect(percentDrop.columns.filter(\.rolls).count == 2)
     }
 }
 
@@ -171,6 +180,38 @@ struct MotionSpatialTests {
             #expect(MotionDockMath.scale(distance: distance) >= 1)
         }
         #expect(MotionDockMath.scale(distance: 20) > MotionDockMath.scale(distance: 100))
+    }
+
+    @Test func dockIconsShiftApartAndStayInside() {
+        let width = 346.0
+        let middle = MotionDockMath.layout(pointer: width / 2, count: 5, containerWidth: width)
+        #expect(middle.count == 5)
+        #expect(middle[2].scale > middle[0].scale)
+        #expect(middle[2].width > middle[1].width)
+        expectDockFits(middle, width: width, gap: 14)
+        let edge = MotionDockMath.layout(pointer: 20, count: 5, containerWidth: width)
+        #expect(edge[0].scale >= edge[4].scale)
+        expectDockFits(edge, width: width, gap: 14)
+        let resting = MotionDockMath.layout(pointer: nil, count: 5, containerWidth: width)
+        #expect(resting.allSatisfy { abs($0.scale - 1) < 1e-9 })
+        expectDockFits(resting, width: width, gap: 14)
+        let mirror = MotionDockMath.layout(pointer: 195, count: 5, icon: 48, gap: 14, containerWidth: 390)
+        for index in 0..<mirror.count {
+            let opposite = mirror.count - 1 - index
+            let sum = mirror[index].minX + mirror[opposite].maxX
+            #expect(abs(sum - 390) < 1e-4, "i \(index) min \(mirror[index].minX) w \(mirror[index].width) opp \(mirror[opposite].maxX) sum \(sum)")
+        }
+    }
+
+    private func expectDockFits(_ slots: [DockIconSlot], width: Double, gap: Double) {
+        #expect(slots.first?.minX ?? -1 >= -1e-6)
+        #expect((slots.last?.maxX ?? width + 1) <= width + 1e-6)
+        let mid = ((slots.first?.minX ?? 0) + (slots.last?.maxX ?? 0)) / 2
+        #expect(abs(mid - width / 2) < 1e-6)
+        for index in 0..<slots.count - 1 {
+            #expect(abs(slots[index + 1].minX - slots[index].maxX - gap) < 1e-6)
+            #expect(slots[index].maxX <= slots[index + 1].minX + 1e-6)
+        }
     }
 
     @Test func dockClampsOutsideTheInfluence() {

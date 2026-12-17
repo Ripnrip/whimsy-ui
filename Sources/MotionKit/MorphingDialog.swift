@@ -209,7 +209,7 @@ public struct MorphingDialog<Art: View, Detail: View>: View {
                 .clipShape(RoundedRectangle(cornerRadius: expanded ? 22 : 14, style: .continuous))
                 .motionMatched("art", in: morph, enabled: match)
             Text(title)
-                .font(.system(size: 26, weight: .semibold, design: .serif))
+                .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(MotionPaint.color(colors.ink))
                 .motionMatched("title", in: morph, enabled: match)
             Text(subtitle)

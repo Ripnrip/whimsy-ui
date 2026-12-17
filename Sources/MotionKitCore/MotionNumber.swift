@@ -93,7 +93,7 @@ public enum MotionNumber {
     private static func parts(of value: Double, style: MotionNumberFormat, fractionDigits: Int) -> Parts {
         let safe = value.isFinite ? value : 0
         let negative = safe < 0
-        let body = bodyString(abs(safe), fractionDigits: fractionDigits)
+        let body = bodyString(abs(safe), fractionDigits: fractionDigits, grouped: style == .currency)
         switch style {
         case .decimal:
             return Parts(prefix: "", negative: negative, body: body, suffix: "")
@@ -104,18 +104,30 @@ public enum MotionNumber {
         }
     }
 
-    private static func bodyString(_ absolute: Double, fractionDigits: Int) -> String {
+    private static func bodyString(_ absolute: Double, fractionDigits: Int, grouped: Bool) -> String {
         let digits = min(max(fractionDigits, 0), 6)
         let capped = min(absolute, 999_999_999)
         if digits == 0 {
-            return String(Int(capped.rounded()))
+            return group(String(Int(capped.rounded())), enabled: grouped)
         }
         let scale = pow(10, Double(digits))
         let scaled = Int((capped * scale).rounded())
         let divisor = Int(scale)
         let whole = scaled / divisor
         let fraction = scaled % divisor
-        return "\(whole).\(String(format: "%0\(digits)d", fraction))"
+        let wholeText = group(String(whole), enabled: grouped)
+        return "\(wholeText).\(String(format: "%0\(digits)d", fraction))"
+    }
+
+    /// Groups the integer digits from the right. 1299 becomes 1,299. Smaller numbers stay plain.
+    private static func group(_ digits: String, enabled: Bool) -> String {
+        guard enabled, digits.count > 3 else { return digits }
+        var out = ""
+        for (offset, character) in digits.reversed().enumerated() {
+            if offset > 0, offset.isMultiple(of: 3) { out.append(",") }
+            out.append(character)
+        }
+        return String(out.reversed())
     }
 
     private static func isDigit(_ glyph: String) -> Bool {

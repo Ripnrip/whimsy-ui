@@ -20,6 +20,21 @@ public struct MotionDockItem: Equatable, Sendable, Identifiable {
     ]
 }
 
+public struct DockIconSlot: Equatable, Sendable {
+    public var minX: Double
+    public var width: Double
+    public var scale: Double
+
+    public init(minX: Double, width: Double, scale: Double) {
+        self.minX = minX
+        self.width = width
+        self.scale = scale
+    }
+
+    public var center: Double { minX + width / 2 }
+    public var maxX: Double { minX + width }
+}
+
 public enum MotionDockMath {
     /// Scale peaks at distance 0 and falls to 1 at `influence`, symmetric and clamped.
     public static func scale(
@@ -33,6 +48,68 @@ public enum MotionDockMath {
         if !d.isFinite || d >= reach { return 1 }
         let window = (cos(Double.pi * d / reach) + 1) * 0.5
         return motionClamp(1 + (limit - 1) * window, 1, limit)
+    }
+
+    /// Places each icon at its magnified width, with a fixed gap, then centers the row.
+    /// Neighbors move apart so the icons never overlap. If the row would pass
+    /// `containerWidth`, magnification eases back until it fits.
+    public static func layout(
+        pointer: Double?,
+        count: Int,
+        icon: Double = MotionKitTuning.dockIcon,
+        gap: Double = 14,
+        containerWidth: Double,
+        peak: Double = MotionKitTuning.dockPeak,
+        influence: Double = MotionKitTuning.dockInfluence
+    ) -> [DockIconSlot] {
+        let side = max(icon.isFinite ? icon : 0, 1)
+        let spacing = max(gap.isFinite ? gap : 0, 0)
+        let container = max(containerWidth.isFinite ? containerWidth : 0, 0)
+        guard count > 0, container > 0 else { return [] }
+        let restTotal = Double(count) * side + Double(max(count - 1, 0)) * spacing
+        let restOrigin = (container - restTotal) / 2
+        var scales = Array(repeating: 1.0, count: count)
+        if let pointer, pointer.isFinite {
+            for index in 0..<count {
+                let restCenter = restOrigin + Double(index) * (side + spacing) + side / 2
+                scales[index] = scale(distance: pointer - restCenter, peak: peak, influence: influence)
+            }
+        }
+        func widths(factor: Double) -> [Double] {
+            scales.map { side * (1 + ($0 - 1) * factor) }
+        }
+        func total(_ widths: [Double]) -> Double {
+            widths.reduce(0, +) + Double(max(count - 1, 0)) * spacing
+        }
+        var factor = 1.0
+        var sized = widths(factor: factor)
+        if total(sized) > container {
+            var low = 0.0
+            var high = 1.0
+            for _ in 0..<24 {
+                let mid = (low + high) / 2
+                if total(widths(factor: mid)) > container {
+                    high = mid
+                } else {
+                    low = mid
+                }
+            }
+            factor = low
+            sized = widths(factor: factor)
+        }
+        if total(sized) > container {
+            let room = max(container - Double(max(count - 1, 0)) * spacing, 0)
+            let fitted = room / Double(count)
+            sized = Array(repeating: fitted, count: count)
+        }
+        let origin = (container - total(sized)) / 2
+        var cursor = origin
+        var slots: [DockIconSlot] = []
+        for width in sized {
+            slots.append(DockIconSlot(minX: cursor, width: width, scale: width / side))
+            cursor += width + spacing
+        }
+        return slots
     }
 }
 
