@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halo Kit</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0A0A0C; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, CAPTIONS, DEMO_DURATION, DEMO_STILLS,
+  demoFrame, presetConfiguration, controlBox, edgeSamples, sampleAngle, sampleColor,
+  barcodeBits, starColor, backgroundTone,
+} from "./halokit-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+ctx.setTransform(2, 0, 0, 2, 0, 0);
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function rgba(channels, alpha = 1) {
+  const r = Math.round(channels[0] * 255);
+  const g = Math.round(channels[1] * 255);
+  const b = Math.round(channels[2] * 255);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + radius, y);
+  c.arcTo(x + w, y, x + w, y + h, radius);
+  c.arcTo(x + w, y + h, x, y + h, radius);
+  c.arcTo(x, y + h, x, y, radius);
+  c.arcTo(x, y, x + w, y, radius);
+  c.closePath();
+}
+
+function drawHalo(c, x, y, w, h, drawn) {
+  const samples = edgeSamples(w, h, drawn.cornerRadius, 84);
+  const passes = [
+    { extra: Math.max(1.5, drawn.bloomRadius * 0.55), alpha: drawn.bloomOpacity * 0.9 },
+    { extra: 0, alpha: 1 },
+  ];
+  for (const pass of passes) {
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.lineWidth = drawn.lineWidth + pass.extra;
+    for (let i = 0; i < samples.length; i += 1) {
+      const a = samples[i];
+      const b = samples[(i + 1) % samples.length];
+      const color = sampleAngle(a.angle, drawn.arcs);
+      const alpha = color.opacity * pass.alpha * drawn.opacity;
+      if (alpha < 0.02) continue;
+      c.strokeStyle = rgba(color.color, Math.min(1, alpha));
+      c.beginPath();
+      c.moveTo(x + a.x, y + a.y);
+      c.lineTo(x + b.x, y + b.y);
+      c.stroke();
+    }
+  }
+}
+
+function star(c, cx, cy, r) {
+  c.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const radius = i % 2 === 0 ? r : r * 0.42;
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const x = cx + Math.cos(a) * radius;
+    const y = cy + Math.sin(a) * radius;
+    if (i === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.closePath();
+}
+
+function label(c, text, x, y, size, color, align = "left", weight = "500") {
+  c.fillStyle = rgba(color);
+  c.font = `${weight} ${size}px Inter, 'DejaVu Sans', sans-serif`;
+  c.textAlign = align;
+  c.textBaseline = "middle";
+  c.fillText(text, x, y);
+}
+
+function drawScene(c, time, preset = "spectrum", reduceMotion = false) {
+  const config = presetConfiguration(preset);
+  const frame = demoFrame(time, config, reduceMotion);
+  const ground = backgroundTone(config.background);
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = rgba(ground);
+  c.fillRect(0, 0, W, H);
+
+  c.fillStyle = rgba(TUNING.ink, 0.92);
+  c.font = "600 22px Inter, 'DejaVu Sans', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.letterSpacing = "8px";
+  c.fillText("HALO", W / 2, 34);
+  c.letterSpacing = "0.6px";
+  c.fillStyle = rgba(TUNING.mute);
+  c.font = "500 12px Inter, 'DejaVu Sans', sans-serif";
+  c.fillText("One light on every edge", W / 2, 56);
+
+  frame.cells.forEach((cell, index) => {
+    const id = index + 1;
+    const box = controlBox(id);
+    const card = id === 5;
+    roundRect(c, cell.x, cell.y, cell.width, cell.height, card ? box.radius : 22);
+    c.fillStyle = rgba(TUNING.raised);
+    c.fill();
+    c.strokeStyle = "rgba(255,255,255,0.12)";
+    c.lineWidth = 1;
+    c.stroke();
+
+    if (card) drawPass(c, cell, frame);
+    else {
+      const ox = cell.x + (cell.width - box.width) / 2;
+      const oy = cell.y + (cell.height - box.height) / 2 + 8;
+      drawControl(c, id, ox, oy, box, frame);
+      drawHalo(c, ox, oy, box.width, box.height, frame.poses[index]);
+    }
+
+    c.letterSpacing = "0px";
+    label(c, cell.caption, cell.x + cell.width / 2, cell.captionY, 10, TUNING.mute, "center", "600");
+  });
+
+  const stops = ["spectrum", "aurora", "sunset", "ocean", "monoWhite", "candy", "ember"];
+  stops.forEach((name, i) => {
+    const x = 28 + i * 50;
+    const color = sampleColor(name === "spectrum" ? "spectrum" : name, 0.15, 0, 1, []);
+    c.beginPath();
+    c.arc(x, 802, 5, 0, Math.PI * 2);
+    c.fillStyle = rgba(name === "monoWhite" ? [1, 1, 1] : color);
+    c.fill();
+    if (name === preset) {
+      c.strokeStyle = rgba(TUNING.ink, 0.8);
+      c.lineWidth = 1;
+      c.stroke();
+    }
+  });
+  label(c, presetName(preset), W / 2, 824, 11, TUNING.mute, "center");
+}
+
+function presetName(name) {
+  return {
+    spectrum: "Spectrum", aurora: "Aurora", sunset: "Sunset", ocean: "Ocean",
+    monoWhite: "Mono White", candy: "Candy", ember: "Ember",
+  }[name] || name;
+}
+
+function drawControl(c, id, x, y, box, frame) {
+  if (id === 1) drawSwitch(c, x, y, box);
+  else if (id === 2) drawSearch(c, x, y, box);
+  else if (id === 3) drawUpload(c, x, y, box, frame);
+  else if (id === 4) drawSlider(c, x, y, box, frame);
+  else if (id === 6) drawStepper(c, x, y, box);
+  else if (id === 7) drawRating(c, x, y, box);
+  else if (id === 8) drawSegment(c, x, y, box);
+  else if (id === 9) drawFocus(c, x, y, box, frame);
+}
+
+function drawSwitch(c, x, y, box) {
+  roundRect(c, x, y, box.width, box.height, box.radius);
+  c.fillStyle = "#1A1A20";
+  c.fill();
+  const knob = box.height - 6;
+  const kx = x + box.width - knob - 3;
+  c.beginPath();
+  c.arc(kx + knob / 2, y + box.height / 2, knob / 2, 0, Math.PI * 2);
+  c.fillStyle = rgba(TUNING.ink);
+  c.fill();
+  label(c, "Airplane", x + box.width / 2, y - 16, 11, TUNING.ink, "center");
+}
+
+function drawSearch(c, x, y, box) {
+  roundRect(c, x, y, box.width, box.height, box.radius);
+  c.fillStyle = "#141418";
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,0.16)";
+  c.lineWidth = 1;
+  c.stroke();
+  c.strokeStyle = rgba(TUNING.mute);
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.arc(x + 16, y + box.height / 2, 5, 0, Math.PI * 2);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(x + 20, y + box.height / 2 + 4);
+  c.lineTo(x + 24, y + box.height / 2 + 8);
+  c.stroke();
+  label(c, "light", x + 32, y + box.height / 2, 13, TUNING.ink, "left");
+}
+
+function drawUpload(c, x, y, box, frame) {
+  const percent = Math.round(frame.upload * 100);
+  label(c, "OneLight.mov", x, y - 16, 10, TUNING.mute, "left");
+  label(c, `${percent}%`, x + box.width, y - 16, 10, TUNING.ink, "right", "600");
+  roundRect(c, x, y, box.width, box.height, box.radius);
+  c.fillStyle = "#1A1A20";
+  c.fill();
+  const filled = Math.max(box.radius * 2, box.width * frame.upload);
+  roundRect(c, x, y, Math.min(box.width, filled), box.height, box.radius);
+  c.fillStyle = "rgba(255,255,255,0.14)";
+  c.fill();
+}
+
+function drawSlider(c, x, y, box, frame) {
+  label(c, "72", x + box.width / 2, y - 16, 14, TUNING.ink, "center", "600");
+  roundRect(c, x, y, box.width, box.height, box.radius);
+  c.fillStyle = "#1A1A20";
+  c.fill();
+  const thumb = x + box.radius + (box.width - box.radius * 2) * frame.slider;
+  c.beginPath();
+  c.arc(thumb, y + box.height / 2, 10, 0, Math.PI * 2);
+  c.fillStyle = rgba(TUNING.ink);
+  c.fill();
+}
+
+function drawStepper(c, x, y, box) {
+  roundRect(c, x, y, box.width, box.height, box.radius);
+  c.fillStyle = "#141418";
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,0.14)";
+  c.lineWidth = 1;
+  c.stroke();
+  label(c, "−", x + 16, y + box.height / 2, 18, TUNING.ink, "center");
+  label(c, "4", x + box.width / 2, y + box.height / 2, 16, TUNING.ink, "center", "600");
+  label(c, "+", x + box.width - 16, y + box.height / 2, 18, TUNING.ink, "center");
+}
+
+function drawRating(c, x, y, box) {
+  const gap = box.width / 5;
+  for (let i = 0; i < 5; i += 1) {
+    const cx = x + gap * (i + 0.5);
+    const cy = y + box.height / 2;
+    star(c, cx, cy, 8);
+    if (i < 4) {
+      c.fillStyle = rgba(starColor(i));
+      c.fill();
+    } else {
+      c.strokeStyle = "rgba(255,255,255,0.28)";
+      c.lineWidth = 1;
+      c.stroke();
+    }
+  }
+}
+
+function drawSegment(c, x, y, box) {
+  roundRect(c, x, y, box.width, box.height, box.radius);
+  c.fillStyle = "#141418";
+  c.fill();
+  const w = box.width / 3;
+  roundRect(c, x + w + 2, y + 3, w - 4, box.height - 6, 8);
+  c.fillStyle = "rgba(255,255,255,0.08)";
+  c.fill();
+  ["Day", "Dusk", "Night"].forEach((title, i) => {
+    label(c, title, x + w * (i + 0.5), y + box.height / 2, 10, i === 1 ? TUNING.ink : TUNING.mute, "center", "600");
+  });
+}
+
+function drawFocus(c, x, y, box, frame) {
+  const cx = x + box.width / 2;
+  const cy = y + box.height / 2;
+  const r = box.width / 2 - 8;
+  c.beginPath();
+  c.arc(cx, cy, r, 0, Math.PI * 2);
+  c.strokeStyle = "rgba(255,255,255,0.14)";
+  c.lineWidth = 3;
+  c.stroke();
+  c.beginPath();
+  c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + frame.timer.ringFraction * Math.PI * 2);
+  c.strokeStyle = rgba(TUNING.ink, 0.85);
+  c.lineWidth = 3;
+  c.stroke();
+  if (frame.timer.showsCheck) {
+    c.beginPath();
+    c.moveTo(cx - 10, cy);
+    c.lineTo(cx - 2, cy + 9);
+    c.lineTo(cx + 12, cy - 10);
+    c.strokeStyle = rgba(TUNING.ink);
+    c.lineWidth = 2.4;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.stroke();
+  } else {
+    label(c, frame.timer.label, cx, cy, 16, TUNING.ink, "center", "600");
+  }
+}
+
+function drawPass(c, cell, frame) {
+  const x = cell.x;
+  const y = cell.y;
+  const w = cell.width;
+  const h = cell.height;
+  const hue = sampleColor("spectrum", frame.orbHue, 0, 1, []);
+  const cx = x + w / 2;
+  const cy = y + 48;
+  const glow = c.createRadialGradient(cx, cy, 4, cx, cy, 36);
+  glow.addColorStop(0, rgba(hue, 0.95));
+  glow.addColorStop(0.55, rgba(hue, 0.28));
+  glow.addColorStop(1, rgba(hue, 0));
+  c.fillStyle = glow;
+  c.beginPath();
+  c.arc(cx, cy, 36, 0, Math.PI * 2);
+  c.fill();
+  c.beginPath();
+  c.arc(cx, cy, 16, 0, Math.PI * 2);
+  const orb = c.createRadialGradient(cx - 4, cy - 5, 2, cx, cy, 16);
+  orb.addColorStop(0, "rgba(255,255,255,0.95)");
+  orb.addColorStop(0.45, rgba(hue, 0.9));
+  orb.addColorStop(1, rgba(hue, 0.35));
+  c.fillStyle = orb;
+  c.fill();
+  label(c, "One Light", cx, y + 92, 15, TUNING.ink, "center", "600");
+  const bits = barcodeBits();
+  const bw = (w - 28) / bits.length;
+  bits.forEach((bit, i) => {
+    c.fillStyle = bit ? rgba(TUNING.ink, 0.85) : "rgba(255,255,255,0.12)";
+    c.fillRect(x + 14 + i * bw, y + 110, Math.max(1, bw - 0.6), bit ? 18 : 12);
+  });
+  roundRect(c, cx - 36, y + 142, 72, 20, 10);
+  c.fillStyle = "rgba(255,255,255,0.08)";
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,0.18)";
+  c.lineWidth = 1;
+  c.stroke();
+  label(c, "Collected", cx, y + 152, 10, TUNING.ink, "center", "600");
+  drawHalo(c, x, y, w, h, frame.poses[4]);
+}
+
+const PRESET_CHIPS = [
+  ["spectrum", "Spectrum"],
+  ["aurora", "Aurora"],
+  ["sunset", "Sunset"],
+  ["ocean", "Ocean"],
+  ["monoWhite", "Mono"],
+  ["candy", "Candy"],
+  ["ember", "Ember"],
+];
+
+function drawSettings(c) {
+  const config = presetConfiguration("spectrum");
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = rgba(TUNING.surface);
+  c.fillRect(0, 0, W, H);
+  label(c, "HALO", W / 2, 36, 18, TUNING.ink, "center", "600");
+  label(c, "Settings", W / 2, 58, 12, TUNING.mute, "center");
+
+  PRESET_CHIPS.forEach((chip, i) => {
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const x = 18 + col * 92;
+    const y = 84 + row * 40;
+    const selected = chip[0] === "spectrum";
+    roundRect(c, x, y, 84, 30, 15);
+    c.fillStyle = selected ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)";
+    c.fill();
+    c.strokeStyle = selected ? rgba(sampleColor(chip[0] === "monoWhite" ? "spectrum" : chip[0], 0.2, 0, 1, []), 0.9) : "rgba(255,255,255,0.12)";
+    c.lineWidth = 1;
+    c.stroke();
+    const dot = chip[0] === "monoWhite" ? [1, 1, 1] : sampleColor(chip[0], 0.2, 0, 1, []);
+    c.beginPath();
+    c.arc(x + 14, y + 15, 4, 0, Math.PI * 2);
+    c.fillStyle = rgba(dot);
+    c.fill();
+    label(c, chip[1], x + 26, y + 15, 11, TUNING.ink, "left", "600");
+  });
+
+  const rows = [
+    ["Line width", config.lineWidth, 0.5, 4, "1.5 pt"],
+    ["Bloom", config.bloomRadius, 0, 36, "12"],
+    ["Bloom opacity", config.bloomOpacity, 0, 1, "0.62"],
+    ["Halo length", config.haloLength, 0.1, 1, "0.34"],
+    ["Lights", config.lightCount, 1, 4, "1"],
+    ["Speed", (config.rotationSpeed + 2) / 4, 0, 1, "0.25"],
+    ["Hue shift", 0.5, 0, 1, "0.00"],
+    ["Saturation", config.saturation, 0, 1, "1.00"],
+    ["Idle", config.idleIntensity, 0, 1, "0.18"],
+    ["Active", config.activeIntensity, 0, 1, "1.00"],
+  ];
+  rows.forEach((row, i) => {
+    const y = 184 + i * 46;
+    label(c, row[0], 22, y, 12, TUNING.mute, "left");
+    label(c, row[4], W - 22, y, 12, TUNING.ink, "right", "600");
+    const t = (row[1] - row[2]) / (row[3] - row[2]);
+    c.strokeStyle = "rgba(255,255,255,0.16)";
+    c.lineWidth = 3;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(22, y + 16);
+    c.lineTo(W - 22, y + 16);
+    c.stroke();
+    c.strokeStyle = rgba(sampleColor("spectrum", i / rows.length, 0, 1, []), 0.9);
+    c.beginPath();
+    c.moveTo(22, y + 16);
+    c.lineTo(22 + (W - 44) * t, y + 16);
+    c.stroke();
+    c.beginPath();
+    c.arc(22 + (W - 44) * t, y + 16, 6, 0, Math.PI * 2);
+    c.fillStyle = rgba(TUNING.ink);
+    c.fill();
+  });
+
+  label(c, "Curve  Linear", 22, 660, 12, TUNING.ink, "left", "600");
+  label(c, "Ground  OLED black", 22, 684, 12, TUNING.ink, "left");
+  label(c, "Tilt hue  On", 22, 708, 12, TUNING.ink, "left");
+  label(c, "Direction  Clockwise", 200, 708, 12, TUNING.mute, "left");
+
+  roundRect(c, 22, 748, 166, 40, 20);
+  c.fillStyle = rgba(TUNING.ink);
+  c.fill();
+  label(c, "Randomize", 105, 768, 13, TUNING.surface, "center", "600");
+  roundRect(c, 202, 748, 166, 40, 20);
+  c.strokeStyle = "rgba(255,255,255,0.28)";
+  c.lineWidth = 1;
+  c.stroke();
+  label(c, "Reset", 285, 768, 13, TUNING.ink, "center", "600");
+}
+
+function renderAt(time, preset = "spectrum", reduceMotion = false) {
+  drawScene(ctx, time, preset, reduceMotion);
+}
+
+window.renderAt = (time, preset = "spectrum", reduceMotion = false) => renderAt(time, preset, reduceMotion);
+window.renderSettings = () => drawSettings(ctx);
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.clearRect(0, 0, width, height);
+  sheetCtx.fillStyle = "#141416";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = rgba(TUNING.ink, 0.8);
+    sheetCtx.font = "600 12px Inter, 'DejaVu Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    if (still.settings) drawSettings(snap);
+    else drawScene(snap, still.time, still.preset, still.reduceMotion === true);
+    sheetCtx.drawImage(snapshot, px, py + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#141416";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+
+if (!driven) {
+  let start = performance.now();
+  const tick = (now) => {
+    const t = ((now - start) / 1000) % DEMO_DURATION;
+    renderAt(t);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+} else {
+  renderAt(0.7);
+}
+</script>
+</body>
+</html>
