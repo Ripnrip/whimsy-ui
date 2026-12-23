@@ -61,8 +61,9 @@ import GiftCoinCapsule
 import MonolineLoader
 import HatchlingThemeMorph
 import CraneDropHero
+import LiquidPillars
 
-/// A navigation list of all fifty-eight components with a small live demo of each.
+/// A navigation list of all fifty-nine components with a small live demo of each.
 /// Drop `WhimsyGallery()` into a scene to browse them.
 public struct WhimsyGallery: View {
     public init() {}
@@ -94,7 +95,7 @@ public struct WhimsyGallery: View {
 }
 
 enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
-    case popTherapy, magneticBeads, eraserDelete, shutterReveal, aliveEyes, scatterRegroup, solarFlare, flyingButton, ringGallery, liquidCompass, sweaterRail, fontCollection, followBlob, moonPhase, clothPoster, tiltGrid, spinWatch, boutique, peelSticker, frostCard, holoFoilCard, oilPaintRestore, wiggleMatchSearch, pourOpenMenu, octoDoneChecklist, asciiNowPlaying, dogEarPeelCard, colorFigureGumball, channelFlipCard, contourInkLoader, shelfPull, starJar, holdToFanDock, tiltScatterRestore, neighborBouncePicker, rubberBandCardHand, crumpleToDelete, rippleToHide, velocityGlyphScatter, pinataReward, cardToPillGlassMorph, onAirLampToggle, reededGlassSyncHero, glassDropPourMenu, rotaryDialPasscode, grainBloomPlaceholder, koiNibblePond, gooMergeDrops, louvreVentThermostat, boltStreak, liquidRepDial, comicPowButton, holoDepthDissolve, bendBracketNav, giftCoinCapsule, monolineLoaderKit, hatchlingThemeMorph, craneDropHero
+    case popTherapy, magneticBeads, eraserDelete, shutterReveal, aliveEyes, scatterRegroup, solarFlare, flyingButton, ringGallery, liquidCompass, sweaterRail, fontCollection, followBlob, moonPhase, clothPoster, tiltGrid, spinWatch, boutique, peelSticker, frostCard, holoFoilCard, oilPaintRestore, wiggleMatchSearch, pourOpenMenu, octoDoneChecklist, asciiNowPlaying, dogEarPeelCard, colorFigureGumball, channelFlipCard, contourInkLoader, shelfPull, starJar, holdToFanDock, tiltScatterRestore, neighborBouncePicker, rubberBandCardHand, crumpleToDelete, rippleToHide, velocityGlyphScatter, pinataReward, cardToPillGlassMorph, onAirLampToggle, reededGlassSyncHero, glassDropPourMenu, rotaryDialPasscode, grainBloomPlaceholder, koiNibblePond, gooMergeDrops, louvreVentThermostat, boltStreak, liquidRepDial, comicPowButton, holoDepthDissolve, bendBracketNav, giftCoinCapsule, monolineLoaderKit, hatchlingThemeMorph, craneDropHero, liquidPillars
   
     var id: String { rawValue }
 
@@ -158,6 +159,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .monolineLoaderKit: "Monoline Loader Kit"
         case .hatchlingThemeMorph: "Hatchling Theme Morph"
         case .craneDropHero: "Crane Drop Hero"
+        case .liquidPillars: "Liquid Pillars"
         }
     }
 
@@ -221,6 +223,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .monolineLoaderKit: "A 6 by 9 grid of thin loading loops, lit by a coral wave"
         case .hatchlingThemeMorph: "A hatchling whose egg and gems morph with the theme"
         case .craneDropHero: "A crane lowers a stone into the word, then the yard counts up"
+        case .liquidPillars: "Pill apertures over one liquid-metal field"
         }
     }
 
@@ -284,6 +287,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .monolineLoaderKit: "slowmo"
         case .hatchlingThemeMorph: "egg.fill"
         case .craneDropHero: "arrow.down.to.line"
+        case .liquidPillars: "rectangle.split.3x1"
         }
     }
 
@@ -347,6 +351,7 @@ enum GalleryItem: String, CaseIterable, Identifiable, Hashable {
         case .monolineLoaderKit: MonolineLoaderDemo()
         case .hatchlingThemeMorph: HatchlingThemeMorphDemo()
         case .craneDropHero: CraneDropHeroDemo()
+        case .liquidPillars: LiquidPillarsDemo()
         }
     }
 }

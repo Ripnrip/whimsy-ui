@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Liquid Pillars</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07080B; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, PALETTES, defaultConfig, clampConfig, sampleField, pillarFrames,
+  background, paletteStops, makeRippleField, injectRipple, stepRipples,
+  DEMO_DURATION, DEMO_STILLS,
+} from "./liquidpillars-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function rgb(channels, alpha = 1) {
+  const r = Math.round(channels[0] * 255);
+  const g = Math.round(channels[1] * 255);
+  const b = Math.round(channels[2] * 255);
+  return alpha === 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + radius, y);
+  c.arcTo(x + w, y, x + w, y + h, radius);
+  c.arcTo(x + w, y + h, x, y + h, radius);
+  c.arcTo(x, y + h, x, y, radius);
+  c.arcTo(x, y, x + w, y, radius);
+  c.closePath();
+}
+
+function drawGround(c, config) {
+  const tone = background(config.backgroundTone);
+  c.fillStyle = rgb(tone);
+  c.fillRect(0, 0, W, H);
+  const glow = c.createRadialGradient(195, 430, 10, 195, 430, 220);
+  glow.addColorStop(0, rgb(TUNING.glow, 0.28));
+  glow.addColorStop(1, rgb(tone, 0));
+  c.fillStyle = glow;
+  c.beginPath();
+  c.ellipse(195, 420, 150, 210, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "rgba(255,255,255,0.72)";
+  c.font = "600 13px Inter, 'Liberation Sans', sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(TUNING.wordmark, 195, TUNING.headerY);
+  c.fillStyle = "rgba(255,255,255,0.92)";
+  c.font = "500 28px 'Liberation Serif', serif";
+  c.fillText(TUNING.caption, 195, TUNING.captionY);
+}
+
+function drawPillar(c, frame, time, ripples, config) {
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.45)";
+  c.shadowBlur = 10;
+  c.shadowOffsetY = 6;
+  roundRect(c, frame.x, frame.y, frame.width, frame.height, frame.cornerRadius);
+  c.fillStyle = "#111";
+  c.fill();
+  c.restore();
+
+  c.save();
+  roundRect(c, frame.x, frame.y, frame.width, frame.height, frame.cornerRadius);
+  c.clip();
+  const cell = TUNING.cellSize;
+  for (let y = frame.y; y < frame.y + frame.height; y += cell) {
+    for (let x = frame.x; x < frame.x + frame.width; x += cell) {
+      const sample = sampleField(x + cell * 0.5, y + cell * 0.5, time, ripples, config);
+      c.fillStyle = rgb([sample.red, sample.green, sample.blue]);
+      c.fillRect(x, y, cell + 0.4, cell + 0.4);
+    }
+  }
+  c.restore();
+
+  const stops = paletteStops(config.palette);
+  c.strokeStyle = rgb(stops[stops.length - 1], 0.92);
+  c.lineWidth = TUNING.hairline;
+  roundRect(c, frame.x + 0.35, frame.y + 0.35, frame.width - 0.7, frame.height - 0.7, Math.max(frame.cornerRadius - 0.35, 0));
+  c.stroke();
+}
+
+function drawPaletteDots(c, config) {
+  const names = PALETTES;
+  const start = 195 - ((names.length - 1) * 22) / 2;
+  names.forEach((name, index) => {
+    const stop = paletteStops(name)[3];
+    c.beginPath();
+    c.arc(start + index * 22, TUNING.paletteY, 7, 0, Math.PI * 2);
+    c.fillStyle = rgb(stop);
+    c.fill();
+    if (config.palette === name) {
+      c.strokeStyle = "#fff";
+      c.lineWidth = 1.5;
+      c.stroke();
+    }
+  });
+}
+
+function drawSettings(c, config) {
+  const x = 18;
+  const y = 548;
+  const w = 354;
+  const h = 276;
+  c.fillStyle = "rgba(18,20,28,0.92)";
+  roundRect(c, x, y, w, h, 18);
+  c.fill();
+  c.strokeStyle = "rgba(255,255,255,0.12)";
+  c.lineWidth = 1;
+  c.stroke();
+  c.fillStyle = "rgba(255,255,255,0.55)";
+  c.font = "600 11px Inter, 'Liberation Sans', sans-serif";
+  c.textAlign = "left";
+  c.fillText("PALETTE", x + 16, y + 22);
+  PALETTES.forEach((name, index) => {
+    const stop = paletteStops(name)[2];
+    c.beginPath();
+    c.arc(x + 28 + index * 28, y + 44, 9, 0, Math.PI * 2);
+    c.fillStyle = rgb(stop);
+    c.fill();
+    if (config.palette === name) {
+      c.strokeStyle = "#fff";
+      c.lineWidth = 1.5;
+      c.stroke();
+    }
+  });
+  c.fillStyle = "rgba(255,255,255,0.7)";
+  c.font = "500 12px Inter, 'Liberation Sans', sans-serif";
+  c.fillText(`Aperture  ${config.apertureProfile}`, x + 16, y + 74);
+  c.fillText(`Pillars  ${config.pillarCount}`, x + 16, y + 96);
+  const sliders = [
+    ["Speed", config.waveSpeed / 2.5],
+    ["Viscosity", config.viscosity],
+    ["Specular", config.specularSharpness],
+    ["Iridescence", config.iridescence],
+    ["Ripple", config.rippleStrength / 1.5],
+  ];
+  sliders.forEach((row, index) => {
+    const sy = y + 118 + index * 18;
+    c.fillStyle = "rgba(255,255,255,0.55)";
+    c.fillText(row[0], x + 16, sy);
+    c.fillStyle = "rgba(255,255,255,0.16)";
+    roundRect(c, x + 108, sy - 5, 220, 6, 3);
+    c.fill();
+    c.fillStyle = "rgba(220,226,240,0.9)";
+    roundRect(c, x + 108, sy - 5, 220 * row[1], 6, 3);
+    c.fill();
+  });
+  const buttons = ["Send Ripple", "Randomize", "Reset"];
+  buttons.forEach((label, index) => {
+    const bx = x + 16 + index * 110;
+    c.fillStyle = "rgba(255,255,255,0.1)";
+    roundRect(c, bx, y + 214, 100, 28, 8);
+    c.fill();
+    c.fillStyle = "#fff";
+    c.font = "600 11px Inter, 'Liberation Sans', sans-serif";
+    c.textAlign = "center";
+    c.fillText(label, bx + 50, y + 229);
+    c.textAlign = "left";
+  });
+}
+
+function drawScene(c, state) {
+  const config = clampConfig(state.config);
+  drawGround(c, config);
+  const frames = pillarFrames({ x: W, y: H }, config);
+  for (const frame of frames) drawPillar(c, frame, state.time, state.ripples, config);
+  if (!state.settings) drawPaletteDots(c, config);
+  if (state.settings) drawSettings(c, config);
+}
+
+function stillState(kind) {
+  const config = defaultConfig();
+  const field = makeRippleField();
+  if (kind === "hero") return { config, time: 1.15, ripples: [], settings: false };
+  if (kind === "ripple") {
+    injectRipple(field, 92, 430, 1.35, 0);
+    return { config, time: 0.78, ripples: field.ripples, settings: false };
+  }
+  if (kind === "gold") {
+    config.palette = "chromeGold";
+    config.apertureProfile = "wave";
+    return { config, time: 1.4, ripples: [], settings: false };
+  }
+  if (kind === "cobalt") {
+    config.palette = "cobaltSilk";
+    config.apertureProfile = "arch";
+    return { config, time: 1.05, ripples: [], settings: false };
+  }
+  if (kind === "violet") {
+    config.palette = "obsidianViolet";
+    config.apertureProfile = "cascade";
+    return { config, time: 1.3, ripples: [], settings: false };
+  }
+  return { config, time: 0.9, ripples: [], settings: true };
+}
+
+function demoAt(time) {
+  const config = defaultConfig();
+  const field = makeRippleField();
+  if (time > 1.15) injectRipple(field, 70 + Math.min(time - 1.15, 1.4) * 160, 430, 1.1, 1.15);
+  if (time > 2.7) {
+    config.palette = "chromeGold";
+    config.apertureProfile = "wave";
+  }
+  return { config, time, ripples: field.ripples, settings: false };
+}
+
+function paintStage(state) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawScene(ctx, state);
+}
+
+let live = {
+  config: defaultConfig(),
+  time: 0,
+  field: makeRippleField(),
+  dragging: false,
+};
+let liveLast = 0;
+
+function liveState() {
+  return { config: live.config, time: live.time, ripples: live.field.ripples, settings: false };
+}
+
+function pointer(event) {
+  const rect = stage.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * W,
+    y: ((event.clientY - rect.top) / rect.height) * H,
+  };
+}
+
+if (!driven) {
+  stage.addEventListener("pointerdown", (event) => {
+    live.dragging = true;
+    const p = pointer(event);
+    injectRipple(live.field, p.x, p.y, 1, live.time);
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!live.dragging) return;
+    const p = pointer(event);
+    injectRipple(live.field, p.x, p.y, 0.7, live.time);
+  });
+  stage.addEventListener("pointerup", () => { live.dragging = false; });
+
+  const tick = (now) => {
+    const dt = liveLast ? Math.min(0.05, (now - liveLast) / 1000) : 0.016;
+    live.time += dt;
+    stepRipples(live.field, dt, live.config.viscosity);
+    paintStage(liveState());
+    liveLast = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+} else {
+  paintStage(demoAt(0));
+}
+
+window.renderAt = (time) => {
+  const state = demoAt(time);
+  paintStage(state);
+  return { time, palette: state.config.palette, ripples: state.ripples.length };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.clearRect(0, 0, width, height);
+  sheetCtx.fillStyle = "#0c0d12";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#d7dbe6";
+    sheetCtx.font = "600 12px Inter, 'Liberation Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, stillState(still.kind));
+    sheetCtx.drawImage(snapshot, px, py + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#0c0d12";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>
