@@ -7,8 +7,8 @@ public enum PopUpCardTuning {
     public static let sceneHeight = 844.0
 
     /// Each page, spine to fore-edge, and the page height.
-    public static let pageWidth = 156.0
-    public static let pageHeight = 228.0
+    public static let pageWidth = 176.0
+    public static let pageHeight = 250.0
     public static let paperThickness = 1.15
     public static let coverThickness = 2.4
 
@@ -22,7 +22,7 @@ public enum PopUpCardTuning {
     /// Cover drag: horizontal points that sweep the cover from shut to flat.
     public static let dragSpan = 220.0
     public static let openSnap = 0.55
-    public static let openDuration = 1.35
+    public static let openDuration = 2.35
     public static let closeDuration = 1.15
 
     public static let pullStiffness = 86.0
@@ -35,7 +35,7 @@ public enum PopUpCardTuning {
     /// Seconds to write the default message at speed 1.
     public static let inkDuration = 2.6
 
-    public static let snowMax = 48
+    public static let snowMax = 86
     public static let snowFall = 28.0
     public static let snowDrift = 7.0
 

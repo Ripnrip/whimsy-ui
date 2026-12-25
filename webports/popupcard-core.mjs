@@ -10,8 +10,8 @@ const INV_TWO_PI = 1 / TWO_PI;
 export const TUNING = {
   sceneWidth: 390,
   sceneHeight: 844,
-  pageWidth: 156,
-  pageHeight: 228,
+  pageWidth: 176,
+  pageHeight: 250,
   paperThickness: 1.15,
   coverThickness: 2.4,
   defaultSeed: 0xc4a2d00dn,
@@ -21,13 +21,13 @@ export const TUNING = {
   substep: 1 / 240,
   dragSpan: 220,
   openSnap: 0.55,
-  openDuration: 1.35,
+  openDuration: 2.35,
   closeDuration: 1.15,
   pullStiffness: 86,
   pullDamping: 0.34,
   pullWobble: 0.085,
   inkDuration: 2.6,
-  snowMax: 48,
+  snowMax: 86,
   snowFall: 28,
   snowDrift: 7,
   windowCount: 7,
@@ -43,28 +43,28 @@ export const TUNING = {
 
 export const LAYERS = {
   villageNight: [
-    { id: "sky", kind: "parallel", distance: 8, height: 86, width: 108, foot: 108, stack: 0 },
-    { id: "hills", kind: "parallel", distance: 26, height: 40, width: 118, foot: 86, stack: 1 },
-    { id: "village", kind: "parallel", distance: 44, height: 54, width: 116, foot: 64, stack: 2 },
-    { id: "tree", kind: "vFold", distance: 32, height: 102, width: 62, foot: 52, stack: 3 },
-    { id: "sleigh", kind: "parallel", distance: 14, height: 20, width: 64, foot: 158, stack: 4 },
-    { id: "foreground", kind: "parallel", distance: 66, height: 42, width: 124, foot: 24, stack: 5 },
+    { id: "sky", kind: "parallel", distance: 8, height: 118, width: 168, foot: 74, stack: 0 },
+    { id: "hills", kind: "parallel", distance: 28, height: 56, width: 166, foot: 58, stack: 1 },
+    { id: "village", kind: "parallel", distance: 48, height: 72, width: 164, foot: 46, stack: 2 },
+    { id: "tree", kind: "vFold", distance: 34, height: 142, width: 92, foot: 40, stack: 3 },
+    { id: "sleigh", kind: "parallel", distance: 16, height: 18, width: 48, foot: 188, stack: 4 },
+    { id: "foreground", kind: "parallel", distance: 70, height: 58, width: 168, foot: 10, stack: 5 },
   ],
   snowyForest: [
-    { id: "sky", kind: "parallel", distance: 8, height: 82, width: 106, foot: 110, stack: 0 },
-    { id: "hills", kind: "parallel", distance: 24, height: 38, width: 118, foot: 88, stack: 1 },
-    { id: "village", kind: "parallel", distance: 42, height: 50, width: 114, foot: 66, stack: 2 },
-    { id: "tree", kind: "vFold", distance: 30, height: 110, width: 68, foot: 48, stack: 3 },
-    { id: "sleigh", kind: "parallel", distance: 14, height: 18, width: 60, foot: 160, stack: 4 },
-    { id: "foreground", kind: "parallel", distance: 64, height: 48, width: 126, foot: 22, stack: 5 },
+    { id: "sky", kind: "parallel", distance: 8, height: 114, width: 166, foot: 76, stack: 0 },
+    { id: "hills", kind: "parallel", distance: 26, height: 52, width: 166, foot: 60, stack: 1 },
+    { id: "village", kind: "parallel", distance: 46, height: 68, width: 162, foot: 48, stack: 2 },
+    { id: "tree", kind: "vFold", distance: 32, height: 150, width: 98, foot: 36, stack: 3 },
+    { id: "sleigh", kind: "parallel", distance: 16, height: 16, width: 46, foot: 190, stack: 4 },
+    { id: "foreground", kind: "parallel", distance: 68, height: 64, width: 168, foot: 8, stack: 5 },
   ],
   fireplace: [
-    { id: "sky", kind: "parallel", distance: 10, height: 74, width: 104, foot: 112, stack: 0 },
-    { id: "hills", kind: "parallel", distance: 28, height: 30, width: 112, foot: 92, stack: 1 },
-    { id: "village", kind: "parallel", distance: 46, height: 60, width: 110, foot: 62, stack: 2 },
-    { id: "tree", kind: "vFold", distance: 28, height: 78, width: 48, foot: 64, stack: 3 },
-    { id: "sleigh", kind: "parallel", distance: 16, height: 16, width: 56, foot: 162, stack: 4 },
-    { id: "foreground", kind: "parallel", distance: 68, height: 34, width: 118, foot: 26, stack: 5 },
+    { id: "sky", kind: "parallel", distance: 10, height: 108, width: 164, foot: 78, stack: 0 },
+    { id: "hills", kind: "parallel", distance: 30, height: 44, width: 160, foot: 64, stack: 1 },
+    { id: "village", kind: "parallel", distance: 50, height: 78, width: 158, foot: 44, stack: 2 },
+    { id: "tree", kind: "vFold", distance: 30, height: 108, width: 70, foot: 52, stack: 3 },
+    { id: "sleigh", kind: "parallel", distance: 18, height: 16, width: 44, foot: 192, stack: 4 },
+    { id: "foreground", kind: "parallel", distance: 72, height: 48, width: 164, foot: 12, stack: 5 },
   ],
 };
 LAYERS.generic = LAYERS.villageNight;
@@ -516,16 +516,16 @@ export function litWindows(model) {
   });
 }
 
-export const DEMO_DURATION = 8.4;
+export const DEMO_DURATION = 9.6;
 export const DEMO_STILLS = [
-  { name: "Closed", time: 0.2, preset: "villageNight" },
-  { name: "45°", time: 0.55 + 1.35 * 0.25, preset: "villageNight" },
-  { name: "90°", time: 0.55 + 1.35 * 0.5, preset: "villageNight" },
-  { name: "135°", time: 0.55 + 1.35 * 0.75, preset: "villageNight" },
-  { name: "Open, lights, snow", time: 3.4, preset: "villageNight" },
-  { name: "Message written", time: 4.9, preset: "villageNight" },
-  { name: "Sleigh mid-arc", time: 5.5, preset: "villageNight" },
-  { name: "Snowy Forest", time: 4.6, preset: "snowyForest" },
+  { name: "Closed", time: 0.25, preset: "villageNight" },
+  { name: "45°", time: 0.55 + 2.35 * 0.25, preset: "villageNight" },
+  { name: "90°", time: 0.55 + 2.35 * 0.5, preset: "villageNight" },
+  { name: "135°", time: 0.55 + 2.35 * 0.75, preset: "villageNight" },
+  { name: "Open, lights, snow", time: 4.3, preset: "villageNight" },
+  { name: "Message written", time: 5.8, preset: "villageNight" },
+  { name: "Sleigh mid-arc", time: 6.4, preset: "villageNight" },
+  { name: "Snowy Forest", time: 5.4, preset: "snowyForest" },
 ];
 
 export function demoAt(time, preset = "villageNight") {
@@ -538,12 +538,12 @@ export function demoAt(time, preset = "villageNight") {
   while (clock + dt <= t + 1e-9) {
     stepModel(model, dt);
     clock += dt;
-    if (clock > 5.15 && clock < 5.15 + dt) setPull(model, 0.62);
-    if (clock > 6.05 && clock < 6.05 + dt) releasePull(model);
+    if (clock > 6.15 && clock < 6.15 + dt) setPull(model, 0.62);
+    if (clock > 7.15 && clock < 7.15 + dt) releasePull(model);
   }
   const remain = t - clock;
   if (remain > 1e-6) stepModel(model, remain);
-  if (t > 5.15 && t < 6.05) setPull(model, 0.62);
+  if (t > 6.15 && t < 7.15) setPull(model, 0.62);
   return model;
 }
 

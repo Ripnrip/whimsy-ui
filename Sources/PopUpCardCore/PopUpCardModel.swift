@@ -383,7 +383,7 @@ public struct PopUpCardModel: Equatable, Sendable {
 /// Scripted reel for the canvas port and the golden trace. Times are seconds.
 public enum PopUpCardReel {
     public static let dt = 1.0 / 60.0
-    public static let duration = 8.4
+    public static let duration = 9.6
 
     public static func model(at time: Double, preset: PopUpCardPreset = .villageNight) -> PopUpCardModel {
         var model = PopUpCardModel(configuration: .preset(preset))
@@ -394,16 +394,16 @@ public enum PopUpCardReel {
         while clock + dt <= t + 1e-9 {
             _ = model.step(dt)
             clock += dt
-            if clock > 5.15 && clock < 5.15 + dt {
+            if clock > 6.15 && clock < 6.15 + dt {
                 model.setPull(0.62)
             }
-            if clock > 6.05 && clock < 6.05 + dt {
+            if clock > 7.15 && clock < 7.15 + dt {
                 model.releasePull()
             }
         }
         let remain = t - clock
         if remain > 1e-6 { _ = model.step(remain) }
-        if t > 5.15 && t < 6.05 { model.setPull(0.62) }
+        if t > 6.15 && t < 7.15 { model.setPull(0.62) }
         return model
     }
 }

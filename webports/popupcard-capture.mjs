@@ -37,7 +37,7 @@ await page.goto(`http://127.0.0.1:${port}/webports/popupcard.html?drive=1`, { wa
 await page.waitForFunction(() => window.__ready === true);
 
 const duration = await page.evaluate(() => window.__demoDuration);
-const fps = 12;
+const fps = 18;
 const frames = Math.round(duration * fps);
 const dir = "/tmp/popupcard-frames";
 mkdirSync(dir, { recursive: true });
@@ -53,7 +53,7 @@ const gif = join(root, "docs/popupcard.gif");
 await new Promise((resolve, reject) => {
   const child = spawn("ffmpeg", [
     "-y", "-framerate", String(fps), "-i", `${dir}/frame_%04d.png`,
-    "-vf", "fps=12,scale=390:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff:max_colors=192[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3",
+    "-vf", "fps=18,scale=390:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff:max_colors=160[p];[s1][p]paletteuse=dither=bayer:bayer_scale=4",
     gif,
   ], { stdio: "inherit" });
   child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg ${code}`))));

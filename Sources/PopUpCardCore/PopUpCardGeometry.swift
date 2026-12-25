@@ -308,30 +308,30 @@ public enum PopUpCardGeometry {
 
     /// Back to front in the shut card. Distances increase so the erected faces stay apart.
     public static let villageLayers: [PopUpLayerSpec] = [
-        PopUpLayerSpec(id: "sky", kind: .parallel, page: .back, distance: 8, height: 86, width: 108, foot: 108, stack: 0),
-        PopUpLayerSpec(id: "hills", kind: .parallel, page: .back, distance: 26, height: 40, width: 118, foot: 86, stack: 1),
-        PopUpLayerSpec(id: "village", kind: .parallel, page: .back, distance: 44, height: 54, width: 116, foot: 64, stack: 2),
-        PopUpLayerSpec(id: "tree", kind: .vFold, page: .back, distance: 32, height: 102, width: 62, foot: 52, stack: 3),
-        PopUpLayerSpec(id: "sleigh", kind: .parallel, page: .back, distance: 14, height: 20, width: 64, foot: 158, stack: 4),
-        PopUpLayerSpec(id: "foreground", kind: .parallel, page: .back, distance: 66, height: 42, width: 124, foot: 24, stack: 5),
+        PopUpLayerSpec(id: "sky", kind: .parallel, page: .back, distance: 8, height: 118, width: 168, foot: 74, stack: 0),
+        PopUpLayerSpec(id: "hills", kind: .parallel, page: .back, distance: 28, height: 56, width: 166, foot: 58, stack: 1),
+        PopUpLayerSpec(id: "village", kind: .parallel, page: .back, distance: 48, height: 72, width: 164, foot: 46, stack: 2),
+        PopUpLayerSpec(id: "tree", kind: .vFold, page: .back, distance: 34, height: 142, width: 92, foot: 40, stack: 3),
+        PopUpLayerSpec(id: "sleigh", kind: .parallel, page: .back, distance: 16, height: 18, width: 48, foot: 188, stack: 4),
+        PopUpLayerSpec(id: "foreground", kind: .parallel, page: .back, distance: 70, height: 58, width: 168, foot: 10, stack: 5),
     ]
 
     public static let forestLayers: [PopUpLayerSpec] = [
-        PopUpLayerSpec(id: "sky", kind: .parallel, page: .back, distance: 8, height: 82, width: 106, foot: 110, stack: 0),
-        PopUpLayerSpec(id: "hills", kind: .parallel, page: .back, distance: 24, height: 38, width: 118, foot: 88, stack: 1),
-        PopUpLayerSpec(id: "village", kind: .parallel, page: .back, distance: 42, height: 50, width: 114, foot: 66, stack: 2),
-        PopUpLayerSpec(id: "tree", kind: .vFold, page: .back, distance: 30, height: 110, width: 68, foot: 48, stack: 3),
-        PopUpLayerSpec(id: "sleigh", kind: .parallel, page: .back, distance: 14, height: 18, width: 60, foot: 160, stack: 4),
-        PopUpLayerSpec(id: "foreground", kind: .parallel, page: .back, distance: 64, height: 48, width: 126, foot: 22, stack: 5),
+        PopUpLayerSpec(id: "sky", kind: .parallel, page: .back, distance: 8, height: 114, width: 166, foot: 76, stack: 0),
+        PopUpLayerSpec(id: "hills", kind: .parallel, page: .back, distance: 26, height: 52, width: 166, foot: 60, stack: 1),
+        PopUpLayerSpec(id: "village", kind: .parallel, page: .back, distance: 46, height: 68, width: 162, foot: 48, stack: 2),
+        PopUpLayerSpec(id: "tree", kind: .vFold, page: .back, distance: 32, height: 150, width: 98, foot: 36, stack: 3),
+        PopUpLayerSpec(id: "sleigh", kind: .parallel, page: .back, distance: 16, height: 16, width: 46, foot: 190, stack: 4),
+        PopUpLayerSpec(id: "foreground", kind: .parallel, page: .back, distance: 68, height: 64, width: 168, foot: 8, stack: 5),
     ]
 
     public static let fireplaceLayers: [PopUpLayerSpec] = [
-        PopUpLayerSpec(id: "sky", kind: .parallel, page: .back, distance: 10, height: 74, width: 104, foot: 112, stack: 0),
-        PopUpLayerSpec(id: "hills", kind: .parallel, page: .back, distance: 28, height: 30, width: 112, foot: 92, stack: 1),
-        PopUpLayerSpec(id: "village", kind: .parallel, page: .back, distance: 46, height: 60, width: 110, foot: 62, stack: 2),
-        PopUpLayerSpec(id: "tree", kind: .vFold, page: .back, distance: 28, height: 78, width: 48, foot: 64, stack: 3),
-        PopUpLayerSpec(id: "sleigh", kind: .parallel, page: .back, distance: 16, height: 16, width: 56, foot: 162, stack: 4),
-        PopUpLayerSpec(id: "foreground", kind: .parallel, page: .back, distance: 68, height: 34, width: 118, foot: 26, stack: 5),
+        PopUpLayerSpec(id: "sky", kind: .parallel, page: .back, distance: 10, height: 108, width: 164, foot: 78, stack: 0),
+        PopUpLayerSpec(id: "hills", kind: .parallel, page: .back, distance: 30, height: 44, width: 160, foot: 64, stack: 1),
+        PopUpLayerSpec(id: "village", kind: .parallel, page: .back, distance: 50, height: 78, width: 158, foot: 44, stack: 2),
+        PopUpLayerSpec(id: "tree", kind: .vFold, page: .back, distance: 30, height: 108, width: 70, foot: 52, stack: 3),
+        PopUpLayerSpec(id: "sleigh", kind: .parallel, page: .back, distance: 18, height: 16, width: 44, foot: 192, stack: 4),
+        PopUpLayerSpec(id: "foreground", kind: .parallel, page: .back, distance: 72, height: 48, width: 164, foot: 12, stack: 5),
     ]
 
     private static func hingePoint(spec: PopUpLayerSpec, y: Double, cardAngle: Double) -> PopUpVec3 {
