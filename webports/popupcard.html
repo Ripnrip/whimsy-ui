@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pop-up Card</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1a120c; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; touch-action: none; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, demoAt, DEMO_STILLS, DEMO_DURATION, makeModel, stepModel,
+  openModel, closeModel, setPull, releasePull, posesOf, litWindows, snowParticles,
+  arcPoint, frontPoint, inkProgress,
+} from "./popupcard-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+stage.width = W * 2;
+stage.height = H * 2;
+ctx.setTransform(2, 0, 0, 2, 0, 0);
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+function project(p, view) {
+  const x = p.x - view.ox;
+  const y = p.y - view.oy;
+  const z = p.z;
+  const x1 = x * Math.cos(view.yaw) - y * Math.sin(view.yaw);
+  const y1 = x * Math.sin(view.yaw) + y * Math.cos(view.yaw);
+  const y2 = y1 * Math.cos(view.pitch) + z * Math.sin(view.pitch);
+  const z2 = y1 * Math.sin(view.pitch) - z * Math.cos(view.pitch);
+  const f = view.focal / (view.focal + z2 + view.dolly);
+  return { x: view.cx + x1 * f * view.scale, y: view.cy - y2 * f * view.scale, z: z2 };
+}
+
+function viewFor(model) {
+  const open = Math.min(1, model.cardAngle / Math.PI);
+  const view = {
+    ox: 88,
+    oy: 125,
+    yaw: 0.16 + open * 0.86,
+    pitch: 0.74 - open * 0.24,
+    focal: 720,
+    dolly: 240,
+    scale: 2.05 - open * 0.9,
+    cx: 0,
+    cy: 0,
+  };
+  const spread = open > 0.45 ? [-TUNING.pageWidth, TUNING.pageWidth] : [0, TUNING.pageWidth];
+  const corners = [];
+  for (const x of spread) for (const y of [0, TUNING.pageHeight]) corners.push(project({ x, y, z: 0 }, view));
+  const minX = Math.min(...corners.map((p) => p.x));
+  const maxX = Math.max(...corners.map((p) => p.x));
+  const minY = Math.min(...corners.map((p) => p.y));
+  const maxY = Math.max(...corners.map((p) => p.y));
+  view.cx = 195 - (minX + maxX) / 2;
+  view.cy = 455 - (minY + maxY) / 2;
+  return view;
+}
+
+function pathOf(c, pts) {
+  c.beginPath();
+  c.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i += 1) c.lineTo(pts[i].x, pts[i].y);
+  c.closePath();
+}
+
+function fillPoly(c, pts, fill) {
+  pathOf(c, pts);
+  c.fillStyle = fill;
+  c.fill();
+}
+
+function localPoint(corners, u, v) {
+  const [a, b, c, d] = corners;
+  const bottom = { x: a.x + (d.x - a.x) * u, y: a.y + (d.y - a.y) * u, z: a.z + (d.z - a.z) * u };
+  const top = { x: b.x + (c.x - b.x) * u, y: b.y + (c.y - b.y) * u, z: b.z + (c.z - b.z) * u };
+  return {
+    x: bottom.x + (top.x - bottom.x) * v,
+    y: bottom.y + (top.y - bottom.y) * v,
+    z: bottom.z + (top.z - bottom.z) * v,
+  };
+}
+
+function projectLocal(corners, view, u, v) {
+  return project(localPoint(corners, u, v), view);
+}
+
+function polyFrom(corners, view, samples) {
+  return samples.map(([u, v]) => projectLocal(corners, view, u, v));
+}
+
+function paperEdge(c, pts) {
+  c.save();
+  c.lineJoin = "round";
+  c.strokeStyle = "rgba(255, 250, 242, 0.95)";
+  c.lineWidth = 2.4;
+  pathOf(c, pts);
+  c.stroke();
+  c.strokeStyle = "rgba(120, 96, 70, 0.35)";
+  c.lineWidth = 0.7;
+  pathOf(c, pts);
+  c.stroke();
+  c.restore();
+}
+
+function inkTexture(c, pts, tint) {
+  c.save();
+  pathOf(c, pts);
+  c.clip();
+  const minX = Math.min(...pts.map((p) => p.x));
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const maxY = Math.max(...pts.map((p) => p.y));
+  for (let y = minY; y < maxY; y += 3) {
+    for (let x = minX; x < maxX; x += 3) {
+      const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      const f = n - Math.floor(n);
+      if (f > 0.72) {
+        c.fillStyle = tint;
+        c.globalAlpha = 0.16;
+        c.beginPath();
+        c.arc(x, y, 0.7, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+  c.restore();
+}
+
+function castShadow(c, pts) {
+  c.save();
+  c.translate(5, 7);
+  c.fillStyle = "rgba(28, 16, 10, 0.28)";
+  c.shadowColor = "rgba(20, 10, 6, 0.35)";
+  c.shadowBlur = 8;
+  pathOf(c, pts);
+  c.fill();
+  c.restore();
+}
+
+function contactShadow(c, corners, view) {
+  const a = project(corners[0], view);
+  const b = project(corners[1], view);
+  c.save();
+  c.strokeStyle = "rgba(40, 24, 14, 0.28)";
+  c.lineWidth = 5;
+  c.lineCap = "round";
+  c.shadowColor = "rgba(30, 16, 8, 0.35)";
+  c.shadowBlur = 6;
+  c.beginPath();
+  c.moveTo(a.x, a.y);
+  c.lineTo(b.x, b.y);
+  c.stroke();
+  c.restore();
+}
+
+function drawDesk(c) {
+  const g = c.createLinearGradient(0, 0, 80, H);
+  g.addColorStop(0, "#6a452c");
+  g.addColorStop(0.4, "#3c2618");
+  g.addColorStop(1, "#1a100b");
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+  c.save();
+  c.globalAlpha = 0.16;
+  for (let i = 0; i < 36; i += 1) {
+    c.strokeStyle = i % 2 ? "#7a5236" : "#2a180f";
+    c.lineWidth = 1.1;
+    c.beginPath();
+    const y = 8 + i * 24;
+    c.moveTo(0, y);
+    c.bezierCurveTo(90, y + 5, 240, y - 6, 390, y + 2);
+    c.stroke();
+  }
+  c.restore();
+  const lamp = c.createRadialGradient(48, 36, 8, 70, 90, 420);
+  lamp.addColorStop(0, "rgba(255, 220, 160, 0.55)");
+  lamp.addColorStop(0.35, "rgba(255, 186, 110, 0.16)");
+  lamp.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = lamp;
+  c.fillRect(0, 0, W, H);
+}
+
+function drawVignette(c) {
+  const v = c.createRadialGradient(196, 430, 120, 200, 460, 520);
+  v.addColorStop(0, "rgba(0,0,0,0)");
+  v.addColorStop(1, "rgba(8, 4, 2, 0.48)");
+  c.fillStyle = v;
+  c.fillRect(0, 0, W, H);
+}
+
+function drawProps(c) {
+  c.save();
+  c.translate(338, 742);
+  c.rotate(-0.7);
+  c.strokeStyle = "#3e3224";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.quadraticCurveTo(8, -34, 2, -78);
+  c.stroke();
+  for (let i = 0; i < 12; i += 1) {
+    const t = i / 11;
+    const y = -8 - t * 66;
+    c.fillStyle = i % 2 ? "#1e3428" : "#2c4636";
+    c.beginPath();
+    c.moveTo(1, y);
+    c.quadraticCurveTo(-18, y + 3, -24, y + 11);
+    c.quadraticCurveTo(-8, y + 1, 1, y);
+    c.quadraticCurveTo(16, y + 2, 22, y + 10);
+    c.quadraticCurveTo(8, y + 1, 1, y);
+    c.fill();
+  }
+  c.restore();
+
+  c.save();
+  c.translate(52, 748);
+  c.rotate(-0.25);
+  const satin = c.createLinearGradient(-22, -10, 22, 12);
+  satin.addColorStop(0, "#6e242c");
+  satin.addColorStop(0.45, "#a33a42");
+  satin.addColorStop(1, "#5c1c24");
+  c.fillStyle = satin;
+  c.beginPath();
+  c.ellipse(-13, 0, 14, 8, -0.5, 0, Math.PI * 2);
+  c.ellipse(13, 0, 14, 8, 0.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#8c3038";
+  c.beginPath();
+  c.arc(0, 1, 5, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#7a2a32";
+  c.lineWidth = 4;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(-2, 5);
+  c.quadraticCurveTo(-10, 22, 2, 34);
+  c.moveTo(3, 5);
+  c.quadraticCurveTo(14, 20, 6, 36);
+  c.stroke();
+  c.restore();
+}
+
+function pageCorners(model, front) {
+  const w = TUNING.pageWidth;
+  const h = TUNING.pageHeight;
+  if (!front) {
+    return [{ x: 0, y: 0, z: 0 }, { x: w, y: 0, z: 0 }, { x: w, y: h, z: 0 }, { x: 0, y: h, z: 0 }];
+  }
+  return [
+    frontPoint(0, 0, model.cardAngle),
+    frontPoint(w, 0, model.cardAngle),
+    frontPoint(w, h, model.cardAngle),
+    frontPoint(0, h, model.cardAngle),
+  ];
+}
+
+function drawPage(c, model, view, front) {
+  const corners = pageCorners(model, front);
+  const pts = corners.map((p) => project(p, view));
+  const thick = pts.map((p) => ({ x: p.x + 2.2, y: p.y + 2.8 }));
+  fillPoly(c, thick, "#d9cbb4");
+  const lamp = c.createLinearGradient(40, 80, 320, 620);
+  lamp.addColorStop(0, "#fff8ee");
+  lamp.addColorStop(0.45, "#f6efe2");
+  lamp.addColorStop(1, "#e7dccb");
+  fillPoly(c, pts, lamp);
+  inkTexture(c, pts, "rgba(90, 64, 40, 0.5)");
+  paperEdge(c, pts);
+  return pts;
+}
+
+function paintSky(c, pose, view, preset) {
+  const pts = pose.corners.map((p) => project(p, view));
+  castShadow(c, pts);
+  contactShadow(c, pose.corners, view);
+  const night = preset === "fireplace" ? ["#4a302c", "#2a1c1a"] : ["#24345c", "#121a30"];
+  const g = c.createLinearGradient(pts[0].x, pts[0].y, pts[2].x, pts[2].y);
+  g.addColorStop(0, night[0]);
+  g.addColorStop(1, night[1]);
+  fillPoly(c, pts, g);
+  c.save();
+  pathOf(c, pts);
+  c.clip();
+  const moon = projectLocal(pose.corners, view, 0.74, 0.78);
+  c.fillStyle = "#f0e2bc";
+  c.beginPath();
+  c.arc(moon.x, moon.y, 13, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = night[1];
+  c.beginPath();
+  c.arc(moon.x + 5, moon.y - 2, 11, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#f4ead0";
+  for (const [u, v, r] of [[0.18, 0.82, 1.3], [0.32, 0.66, 1], [0.48, 0.88, 1.5], [0.58, 0.58, 0.9], [0.86, 0.62, 1.1], [0.24, 0.5, 0.8]]) {
+    const s = projectLocal(pose.corners, view, u, v);
+    c.beginPath();
+    c.arc(s.x, s.y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+  inkTexture(c, pts, "rgba(180, 190, 220, 0.35)");
+  paperEdge(c, pts);
+}
+
+function paintHills(c, pose, view) {
+  const samples = [[0, 0], [1, 0]];
+  for (let i = 20; i >= 0; i -= 1) {
+    const u = i / 20;
+    samples.push([u, 0.38 + 0.34 * Math.sin(u * 6.1) + 0.1 * Math.sin(u * 14)]);
+  }
+  const pts = polyFrom(pose.corners, view, samples);
+  castShadow(c, pts);
+  contactShadow(c, pose.corners, view);
+  fillPoly(c, pts, "#e7eef0");
+  c.save();
+  pathOf(c, pts);
+  c.clip();
+  c.fillStyle = "#c9d5d8";
+  c.beginPath();
+  for (let i = 0; i <= 20; i += 1) {
+    const u = i / 20;
+    const p = projectLocal(pose.corners, view, u, 0.22 + 0.16 * Math.sin(u * 5 + 0.6));
+    if (i === 0) c.moveTo(p.x, p.y);
+    else c.lineTo(p.x, p.y);
+  }
+  const base = projectLocal(pose.corners, view, 1, 0);
+  const base0 = projectLocal(pose.corners, view, 0, 0);
+  c.lineTo(base.x, base.y);
+  c.lineTo(base0.x, base0.y);
+  c.fill();
+  c.restore();
+  inkTexture(c, pts, "rgba(80, 100, 110, 0.25)");
+  paperEdge(c, pts);
+}
+
+function paintVillage(c, pose, view, preset, lit) {
+  const pts = pose.corners.map((p) => project(p, view));
+  castShadow(c, pts);
+  contactShadow(c, pose.corners, view);
+  if (preset === "snowyForest") {
+    for (let i = 0; i < 5; i += 1) fir(c, pose.corners, view, 0.1 + i * 0.18, 0.08, 0.62 + (i % 2) * 0.16, "#1e3a2c");
+    return;
+  }
+  if (preset === "fireplace") {
+    fillPoly(c, pts, "#f3e6d4");
+    const hearth = polyFrom(pose.corners, view, [[0.28, 0.06], [0.72, 0.06], [0.72, 0.7], [0.28, 0.7]]);
+    fillPoly(c, hearth, "#6a3830");
+    paperEdge(c, pts);
+    return;
+  }
+  const ground = polyFrom(pose.corners, view, [[0, 0], [1, 0], [1, 0.16], [0, 0.16]]);
+  fillPoly(c, ground, "#f4efe6");
+  house(c, pose, view, 0.06, 0.46, lit[0]);
+  house(c, pose, view, 0.24, 0.54, lit[1]);
+  church(c, pose, view, 0.46, lit[2]);
+  house(c, pose, view, 0.66, 0.5, lit[3]);
+  house(c, pose, view, 0.84, 0.42, lit[4]);
+  paperEdge(c, ground);
+}
+
+function house(c, pose, view, u, tall, lit) {
+  const body = polyFrom(pose.corners, view, [[u, 0.08], [u + 0.14, 0.08], [u + 0.14, tall], [u, tall]]);
+  const roof = polyFrom(pose.corners, view, [[u - 0.015, tall], [u + 0.07, tall + 0.16], [u + 0.155, tall]]);
+  castShadow(c, body);
+  fillPoly(c, body, "#f7f1e6");
+  fillPoly(c, roof, "#8a3a38");
+  paperEdge(c, body);
+  paperEdge(c, roof);
+  windowGlow(c, pose, view, u + 0.035, tall * 0.42, lit);
+  windowGlow(c, pose, view, u + 0.085, tall * 0.42, lit);
+}
+
+function church(c, pose, view, u, lit) {
+  const body = polyFrom(pose.corners, view, [[u, 0.08], [u + 0.16, 0.08], [u + 0.16, 0.5], [u, 0.5]]);
+  const roof = polyFrom(pose.corners, view, [[u - 0.01, 0.5], [u + 0.08, 0.66], [u + 0.17, 0.5]]);
+  const spire = polyFrom(pose.corners, view, [[u + 0.065, 0.66], [u + 0.095, 0.66], [u + 0.08, 0.92]]);
+  castShadow(c, body);
+  fillPoly(c, body, "#f4eee4");
+  fillPoly(c, roof, "#5c4036");
+  fillPoly(c, spire, "#6a4a3c");
+  paperEdge(c, body);
+  windowGlow(c, pose, view, u + 0.06, 0.28, lit);
+}
+
+function windowGlow(c, pose, view, u, v, lit) {
+  const p = projectLocal(pose.corners, view, u, v);
+  if (lit) {
+    const bloom = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, 11);
+    bloom.addColorStop(0, "rgba(255, 214, 140, 0.95)");
+    bloom.addColorStop(0.45, "rgba(232, 150, 70, 0.45)");
+    bloom.addColorStop(1, "rgba(232, 150, 70, 0)");
+    c.fillStyle = bloom;
+    c.beginPath();
+    c.arc(p.x, p.y, 11, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = lit ? "#f6d48a" : "#314056";
+  c.fillRect(p.x - 2.4, p.y - 3, 4.8, 6);
+}
+
+function fir(c, corners, view, u, v0, tall, color) {
+  const tiers = [
+    [[u, v0], [u + 0.16, v0], [u + 0.08, v0 + tall * 0.42]],
+    [[u + 0.02, v0 + tall * 0.28], [u + 0.14, v0 + tall * 0.28], [u + 0.08, v0 + tall * 0.7]],
+    [[u + 0.035, v0 + tall * 0.55], [u + 0.125, v0 + tall * 0.55], [u + 0.08, v0 + tall]],
+  ];
+  for (const tier of tiers) {
+    const pts = polyFrom(corners, view, tier);
+    fillPoly(c, pts, color);
+    paperEdge(c, pts);
+  }
+}
+
+function paintTree(c, pose, view) {
+  const wings = [pose.corners, pose.wing.length ? pose.wing : pose.corners];
+  wings.forEach((corners, side) => {
+    contactShadow(c, corners, view);
+    const color = side ? "#1b3428" : "#244634";
+    const tiers = [
+      [[0.04, 0.02], [0.96, 0.02], [0.78, 0.38], [0.22, 0.38]],
+      [[0.16, 0.32], [0.84, 0.32], [0.7, 0.64], [0.3, 0.64]],
+      [[0.28, 0.58], [0.72, 0.58], [0.5, 0.96]],
+    ];
+    tiers.forEach((tier, index) => {
+      const pts = polyFrom(corners, view, tier);
+      castShadow(c, pts);
+      fillPoly(c, pts, index === 2 ? "#2f5a40" : color);
+      inkTexture(c, pts, "rgba(10, 24, 16, 0.35)");
+      paperEdge(c, pts);
+    });
+  });
+  const tip = project(pose.corners[3] || pose.corners[0], view);
+  const star = projectLocal(pose.corners, view, 0.5, 1.02);
+  c.save();
+  c.shadowColor = "rgba(232, 196, 96, 0.9)";
+  c.shadowBlur = 10;
+  c.fillStyle = "#e0c06a";
+  c.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const r = i % 2 === 0 ? 8 : 3.4;
+    const x = star.x + Math.cos(a) * r;
+    const y = star.y + Math.sin(a) * r;
+    if (i === 0) c.moveTo(x, y);
+    else c.lineTo(x, y);
+  }
+  c.closePath();
+  c.fill();
+  c.restore();
+  void tip;
+}
+
+function paintForeground(c, pose, view) {
+  contactShadow(c, pose.corners, view);
+  const spots = [0.02, 0.16, 0.72, 0.86];
+  spots.forEach((u, i) => {
+    fir(c, pose.corners, view, u, 0.02, 0.7 + (i % 2) * 0.18, i % 2 ? "#1a3026" : "#243e30");
+  });
+  const snow = polyFrom(pose.corners, view, [[0, 0], [1, 0], [1, 0.12], [0, 0.1]]);
+  fillPoly(c, snow, "#f7fbfc");
+  paperEdge(c, snow);
+}
+
+function standBase(pose, view) {
+  const a = project(pose.corners[0], view);
+  const b = project(pose.corners[1], view);
+  return { a, b, rise: Math.max(18, (pose.corners[2].z || pose.angle * 40) * 0.92) };
+}
+
+function standPoly(base, samples) {
+  const dx = base.b.x - base.a.x;
+  const dy = base.b.y - base.a.y;
+  return samples.map(([u, v]) => ({
+    x: base.a.x + dx * u,
+    y: base.a.y + dy * u - base.rise * v,
+  }));
+}
+
+function paintStandee(c, pose, view, model, lit) {
+  const base = standBase(pose, view);
+  const lift = Math.sin(Math.min(pose.angle, Math.PI / 2));
+  base.rise *= 0.35 + 0.65 * lift;
+  if (pose.id === "sky") {
+    const pts = standPoly(base, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    castShadow(c, pts);
+    fillPoly(c, pts, "#1a2748");
+    const moon = standPoly(base, [[0.74, 0.78]])[0];
+    c.fillStyle = "#f0e2bc";
+    c.beginPath();
+    c.arc(moon.x, moon.y, 12, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#1a2748";
+    c.beginPath();
+    c.arc(moon.x + 5, moon.y - 2, 10, 0, Math.PI * 2);
+    c.fill();
+    paperEdge(c, pts);
+  } else if (pose.id === "hills") {
+    base.rise *= 0.72;
+    const samples = [[0, 0], [1, 0]];
+    for (let i = 16; i >= 0; i -= 1) samples.push([i / 16, 0.55 + 0.4 * Math.sin((i / 16) * 6.2)]);
+    const pts = standPoly(base, samples);
+    castShadow(c, pts);
+    fillPoly(c, pts, "#e7eef1");
+    paperEdge(c, pts);
+  } else if (pose.id === "village") {
+    const pts = standPoly(base, [[0, 0], [1, 0], [1, 0.22], [0, 0.18]]);
+    fillPoly(c, pts, "#f6f1e8");
+    const houses = [0.04, 0.22, 0.62, 0.8];
+    houses.forEach((u, i) => {
+      const body = standPoly(base, [[u, 0.08], [u + 0.14, 0.08], [u + 0.14, 0.48], [u, 0.48]]);
+      const roof = standPoly(base, [[u - 0.01, 0.48], [u + 0.07, 0.66], [u + 0.15, 0.48]]);
+      castShadow(c, body);
+      fillPoly(c, body, "#fbf7f0");
+      fillPoly(c, roof, "#8d3c38");
+      paperEdge(c, body);
+      const win = standPoly(base, [[u + 0.05, 0.26]])[0];
+      if (lit[i]) {
+        const bloom = c.createRadialGradient(win.x, win.y, 1, win.x, win.y, 10);
+        bloom.addColorStop(0, "rgba(255, 214, 140, 0.95)");
+        bloom.addColorStop(1, "rgba(232, 150, 70, 0)");
+        c.fillStyle = bloom;
+        c.beginPath();
+        c.arc(win.x, win.y, 10, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = lit[i] ? "#f6d48a" : "#314056";
+      c.fillRect(win.x - 2, win.y - 3, 4, 6);
+    });
+    const church = standPoly(base, [[0.42, 0.08], [0.56, 0.08], [0.56, 0.52], [0.42, 0.52]]);
+    fillPoly(c, church, "#f7f2ea");
+    fillPoly(c, standPoly(base, [[0.47, 0.52], [0.51, 0.52], [0.49, 0.86]]), "#5c4036");
+    paperEdge(c, church);
+  } else if (pose.id === "tree") {
+    base.rise *= 1.35;
+    const tiers = [
+      [[0.08, 0], [0.92, 0], [0.74, 0.4], [0.26, 0.4]],
+      [[0.2, 0.32], [0.8, 0.32], [0.66, 0.68], [0.34, 0.68]],
+      [[0.32, 0.6], [0.68, 0.6], [0.5, 1]],
+    ];
+    tiers.forEach((tier, i) => {
+      const pts = standPoly(base, tier);
+      castShadow(c, pts);
+      fillPoly(c, pts, i === 2 ? "#2f5c42" : "#214634");
+      paperEdge(c, pts);
+    });
+    const star = standPoly(base, [[0.5, 1.04]])[0];
+    c.fillStyle = "#e0c06a";
+    c.shadowColor = "rgba(232, 196, 96, 0.9)";
+    c.shadowBlur = 8;
+    c.beginPath();
+    c.arc(star.x, star.y, 5, 0, Math.PI * 2);
+    c.fill();
+    c.shadowBlur = 0;
+  } else if (pose.id === "foreground") {
+    base.rise *= 1.15;
+    [0.0, 0.14, 0.74, 0.88].forEach((u, i) => {
+      const pts = standPoly(base, [[u, 0], [u + 0.12, 0], [u + 0.06, 0.9 + (i % 2) * 0.12]]);
+      castShadow(c, pts);
+      fillPoly(c, pts, i % 2 ? "#1b3328" : "#274636");
+      paperEdge(c, pts);
+    });
+  }
+}
+
+function paintLayer(c, pose, view, model, lit) {
+  if (pose.id === "sky") paintSky(c, pose, view, model.preset);
+  else if (pose.id === "hills") paintHills(c, pose, view);
+  else if (pose.id === "village") paintVillage(c, pose, view, model.preset, lit);
+  else if (pose.id === "tree") paintTree(c, pose, view);
+  else if (pose.id === "foreground") paintForeground(c, pose, view);
+}
+
+function drawSleigh(c, model, view) {
+  if (model.cardAngle < 0.55) return;
+  const p = arcPoint(model.pull, model.cardAngle, model.wobble);
+  const s = project(p, view);
+  const rise = Math.min(1, model.cardAngle / Math.PI);
+  c.save();
+  c.translate(s.x, s.y);
+  c.rotate(model.wobble * 0.6);
+  c.scale(1.15 + rise * 0.35, 1.15 + rise * 0.35);
+  c.fillStyle = "rgba(30, 16, 10, 0.25)";
+  c.beginPath();
+  c.ellipse(2, 8, 28, 5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#7a3034";
+  c.beginPath();
+  c.moveTo(-18, 2);
+  c.quadraticCurveTo(-8, 12, 16, 8);
+  c.lineTo(20, 1);
+  c.quadraticCurveTo(2, -3, -18, 2);
+  c.fill();
+  c.fillStyle = "#f3e6d0";
+  c.fillRect(-8, -6, 14, 8);
+  c.fillStyle = "#3a2a22";
+  c.beginPath();
+  c.ellipse(28, 2, 8, 4, 0.15, 0, Math.PI * 2);
+  c.ellipse(42, 0, 7, 3.4, 0.1, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#3a2a22";
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(18, 2);
+  c.lineTo(26, -2);
+  c.moveTo(34, 1);
+  c.lineTo(40, -3);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(30, -2);
+  c.lineTo(28, -8);
+  c.moveTo(44, -3);
+  c.lineTo(43, -9);
+  c.stroke();
+  c.restore();
+}
+
+function convexHull(points) {
+  const pts = points.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i -= 1) {
+    const p = pts[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return lower.concat(upper);
+}
+
+function drawSnow(c, model, view) {
+  if (model.cardAngle < Math.PI - 0.02) return;
+  const flakes = snowParticles(model.seed, model.snowTime, Math.max(model.snowAmount, 0.85));
+  const back = pageCorners(model, false);
+  const front = pageCorners(model, true);
+  const lid = [
+    { x: 0, y: 8, z: 96 },
+    { x: TUNING.pageWidth, y: 8, z: 96 },
+    { x: TUNING.pageWidth, y: TUNING.pageHeight - 8, z: 96 },
+    { x: 0, y: TUNING.pageHeight - 8, z: 96 },
+  ];
+  const hull = convexHull([...back, ...front].map((p) => project(p, view)));
+  const minX = Math.min(...hull.map((p) => p.x)) - 4;
+  const maxX = Math.max(...hull.map((p) => p.x)) + 4;
+  const minY = Math.min(...hull.map((p) => p.y)) - 78;
+  const maxY = Math.max(...hull.map((p) => p.y)) + 4;
+  c.save();
+  flakes.forEach((flake, index) => {
+    const p = project({ x: flake.x, y: flake.y, z: Math.min(flake.z, 70) }, view);
+    if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) return;
+    const near = flake.z > 60;
+    c.fillStyle = near ? "rgba(255,255,255,0.95)" : "rgba(236,244,248,0.7)";
+    c.shadowColor = "rgba(255,255,255,0.8)";
+    c.shadowBlur = near ? 0.6 : 2.2;
+    c.beginPath();
+    c.arc(p.x, p.y, near ? 1.45 : 0.9, 0, Math.PI * 2);
+    c.fill();
+    if (index % 2 === 0) {
+      const q = project({ x: Math.min(flake.x + 6, TUNING.pageWidth - 8), y: flake.y, z: flake.z * 0.72 }, view);
+      c.beginPath();
+      c.arc(q.x, q.y, 0.55, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+  c.restore();
+}
+
+function drawMessage(c, model, view) {
+  if (model.cardAngle < Math.PI * 0.9) return;
+  const progress = inkProgress(model.inkElapsed, model.inkSpeed, true);
+  const text = model.preset === "generic"
+    ? "Hello, Gurinder. Here's to a whimsical year."
+    : "Merry Christmas, Gurinder. Here's to a whimsical year.";
+  const shown = text.slice(0, Math.max(0, Math.floor(text.length * progress)));
+  const page = pageCorners(model, true).map((p) => project(p, view));
+  const anchor = {
+    x: (page[0].x + page[1].x + page[2].x + page[3].x) / 4 - 62,
+    y: (page[0].y + page[1].y + page[2].y + page[3].y) / 4 - 18,
+  };
+  c.save();
+  c.translate(anchor.x, anchor.y);
+  c.fillStyle = "#2c211c";
+  c.font = "22px 'Great Vibes', 'Liberation Serif', serif";
+  c.textAlign = "left";
+  const lines = ["Merry Christmas,", "Gurinder. Here's to", "a whimsical year."];
+  if (model.preset === "generic") {
+    lines[0] = "Hello,";
+    lines[1] = "Gurinder. Here's to";
+  }
+  let left = shown.length;
+  lines.forEach((line, i) => {
+    const take = Math.max(0, Math.min(line.length, left));
+    c.fillText(line.slice(0, take), 0, i * 30);
+    left -= line.length;
+  });
+  c.restore();
+}
+
+function drawCoverTitle(c, model, view) {
+  if (model.cardAngle > 1.2) return;
+  const title = model.preset === "generic" ? "For you" : "Merry Christmas";
+  const page = pageCorners(model, true).map((pt) => project(pt, view));
+  const p = { x: (page[0].x + page[1].x + page[2].x + page[3].x) / 4, y: (page[0].y + page[1].y + page[2].y + page[3].y) / 4 };
+  c.save();
+  c.translate(p.x, p.y);
+  c.font = "600 20px 'Liberation Serif', 'Noto Serif', serif";
+  c.textAlign = "center";
+  c.fillStyle = "rgba(92, 64, 24, 0.4)";
+  c.fillText(title, 1, 1.4);
+  c.fillStyle = "#c6a45a";
+  c.fillText(title, 0, 0);
+  c.restore();
+}
+
+function drawPull(c, model, view) {
+  if (model.cardAngle < Math.PI - 0.08) return;
+  const tab = project({ x: 92, y: 6, z: 2 }, view);
+  c.save();
+  c.fillStyle = "#8e3036";
+  c.beginPath();
+  c.roundRect(tab.x - 22, tab.y - 4, 44, 18, 3);
+  c.fill();
+  c.fillStyle = "#f7efe4";
+  c.font = "600 11px 'Liberation Sans', sans-serif";
+  c.textAlign = "center";
+  c.fillText("pull", tab.x, tab.y + 9);
+  c.restore();
+}
+
+function drawScene(c, model) {
+  drawDesk(c);
+  const view = viewFor(model);
+  c.save();
+  c.fillStyle = "rgba(12, 7, 4, 0.32)";
+  c.beginPath();
+  c.ellipse(200, 620, 168, 34, -0.08, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+
+  drawPage(c, model, view, false);
+  if (model.cardAngle > 2.2) drawPage(c, model, view, true);
+  if (model.cardAngle > 0.06) {
+    const lit = litWindows(model);
+    const poses = posesOf(model).slice().sort((a, b) => a.stack - b.stack);
+    for (const pose of poses) {
+      if (model.cardAngle > 2.4) paintStandee(c, pose, view, model, lit);
+      else paintLayer(c, pose, view, model, lit);
+    }
+    drawSleigh(c, model, view);
+    drawSnow(c, model, view);
+  }
+  if (model.cardAngle <= 2.2) drawPage(c, model, view, true);
+  drawCoverTitle(c, model, view);
+  drawMessage(c, model, view);
+  drawPull(c, model, view);
+  drawProps(c);
+  const lamp = c.createRadialGradient(70, 120, 20, 90, 180, 280);
+  lamp.addColorStop(0, "rgba(255, 214, 150, 0.16)");
+  lamp.addColorStop(1, "rgba(255, 214, 150, 0)");
+  c.fillStyle = lamp;
+  c.fillRect(0, 0, W, H);
+  drawVignette(c);
+}
+
+function paintStage(model) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  drawScene(ctx, model);
+}
+
+let live = driven ? null : makeModel();
+let liveLast = 0;
+let drag = null;
+
+if (!driven) {
+  stage.addEventListener("pointerdown", (event) => {
+    const rect = stage.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * (W / rect.width);
+    const y = (event.clientY - rect.top) * (H / rect.height);
+    drag = { x, y, pull: live.cardAngle > Math.PI - 0.05 && y > 640 };
+    if (drag.pull) setPull(live, 0.2);
+  });
+  stage.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    const rect = stage.getBoundingClientRect();
+    const x = (event.clientX - rect.left) * (W / rect.width);
+    if (drag.pull) setPull(live, Math.min(1, Math.max(0, (x - drag.x) / 140 + 0.2)));
+    else {
+      const delta = (x - drag.x) / TUNING.dragSpan * Math.PI;
+      live.cardAngle = Math.min(Math.PI, Math.max(0, live.cardAngle + delta));
+      drag.x = x;
+    }
+  });
+  stage.addEventListener("pointerup", () => {
+    if (!drag) return;
+    if (drag.pull) releasePull(live);
+    else if (live.cardAngle > Math.PI * TUNING.openSnap) openModel(live);
+    else closeModel(live);
+    drag = null;
+  });
+  const tick = (now) => {
+    const dt = liveLast ? Math.min(0.05, (now - liveLast) / 1000) : 0.016;
+    if (!drag) stepModel(live, dt);
+    paintStage(live);
+    liveLast = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+window.renderAt = (time, preset = "villageNight") => {
+  const model = demoAt(time, preset);
+  paintStage(model);
+  const view = viewFor(model);
+  const page = pageCorners(model, true).map((p) => project(p, view));
+  return { angle: model.cardAngle, phase: model.phase, pull: model.pull, page, view };
+};
+
+window.renderSheet = () => {
+  const panelW = 180;
+  const panelH = Math.round(H * (panelW / W));
+  const cols = 4;
+  const labelH = 28;
+  const gap = 16;
+  const rows = 2;
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.fillStyle = "#efe8dc";
+  sheetCtx.fillRect(0, 0, width, height);
+  DEMO_STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#3a3128";
+    sheetCtx.font = "600 12px 'Liberation Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    drawScene(snap, demoAt(still.time, still.preset));
+    sheetCtx.drawImage(snapshot, px, py + labelH, panelW, panelH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#efe8dc";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = DEMO_DURATION;
+</script>
+</body>
+</html>
