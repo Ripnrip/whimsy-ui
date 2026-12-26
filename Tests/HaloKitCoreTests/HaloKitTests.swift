@@ -334,6 +334,27 @@ private func samePose(_ a: HaloPose, _ b: HaloPose, _ tol: Double = 1e-8) -> Boo
         #expect(segment.title == "Night")
         segment.select(-4)
         #expect(segment.clampedSelection == 0)
+        var wide = HaloConfiguration.standard
+        wide.haloLength = 1
+        wide.lightCount = 1
+        let window = HaloSegmentState(selection: 1).window
+        let lit = HaloStroke.trackPose(
+            configuration: wide,
+            time: 0,
+            width: 100,
+            height: 32,
+            headFraction: window.end,
+            tailFraction: window.start,
+            profile: .sweep,
+            requestedRadius: 12
+        )
+        let midU = (window.start + window.end) / 2
+        let midPoint = HaloStroke.topPoint(fraction: midU, width: 100, height: 32, radius: lit.cornerRadius)
+        let midAngle = HaloStroke.angle(of: midPoint, width: 100, height: 32)
+        let arc = lit.arcs[0]
+        let center = HaloMath.wrap(arc.startAngle + arc.sweep / 2)
+        #expect(sameAngle(center, midAngle))
+        #expect(HaloStroke.sample(angle: midAngle, arcs: lit.arcs).opacity > 0.2)
         let start = HaloSegmentState.slideCenter(from: 0, to: 2, count: 3, t: 0)
         let end = HaloSegmentState.slideCenter(from: 0, to: 2, count: 3, t: 1)
         #expect(near(start, 0.5 / 3))

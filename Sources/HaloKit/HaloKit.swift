@@ -646,7 +646,7 @@ public struct GlowFocusRing<Center: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var elapsed = 0.0
-    @State private var lastDate: Date?
+    @State private var startedAt: Date?
 
     public init(
         remaining: Double? = nil,
@@ -687,11 +687,9 @@ public struct GlowFocusRing<Center: View>: View {
             .padding(8)
             .overlay { HaloLight(kind: .orbit, active: true, radius: 39) }
             .onChange(of: timeline.date) { _, now in
-                guard remaining == nil, !state.completed else { return }
-                let previous = lastDate ?? now
-                let step = min(now.timeIntervalSince(previous), 0.05)
-                if step > 0 { elapsed += step }
-                lastDate = now
+                guard remaining == nil else { return }
+                if startedAt == nil { startedAt = now }
+                elapsed = now.timeIntervalSince(startedAt ?? now)
             }
         }
         .accessibilityElement(children: .ignore)

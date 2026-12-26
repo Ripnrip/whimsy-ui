@@ -290,6 +290,8 @@ public enum HaloStroke {
         if abs(sweep) < HaloTuning.thumbGlow {
             sweep = HaloTuning.thumbGlow
         }
+        // A comet ends on the head. A sweep covers the span, so its centre is the midpoint.
+        let anchor = profile == .comet ? head : tail + sweep / 2
         return pose(
             configuration: config,
             time: time,
@@ -297,7 +299,7 @@ public enum HaloStroke {
             height: height,
             active: active,
             reduceMotion: reduceMotion,
-            placement: .anchored(head),
+            placement: .anchored(anchor),
             profile: profile,
             requestedRadius: requestedRadius,
             sweepOverride: abs(sweep)

@@ -656,11 +656,13 @@ export function trackPose(options) {
   const tail = angleOf(topPoint(tailU, options.width, options.height, resolved.radius), options.width, options.height);
   let sweep = wrapSigned(head - tail);
   if (Math.abs(sweep) < TUNING.thumbGlow) sweep = TUNING.thumbGlow;
+  const profile = options.profile || "comet";
+  const anchor = profile === "comet" ? head : tail + sweep / 2;
   return pose({
     ...options,
     configuration: config,
-    placement: { kind: "anchored", anchor: head },
-    profile: options.profile || "comet",
+    placement: { kind: "anchored", anchor },
+    profile,
     sweepOverride: Math.abs(sweep),
   });
 }
