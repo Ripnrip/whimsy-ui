@@ -73,7 +73,7 @@ enum LiquidTabGolden {
     }
 
     private static func reel() -> [String] {
-        let frames = LiquidTabReel.stills.map(\.frame) + [0, 36, 37, 270, 271, LiquidTabReel.totalFrames - 1]
+        let frames = LiquidTabReel.stills.map(\.frame) + [0, 30, 31, 300, 301, LiquidTabReel.totalFrames - 1]
         var seen: [Int] = []
         var lines: [String] = []
         for frame in frames where !seen.contains(frame) {

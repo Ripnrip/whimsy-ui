@@ -106,12 +106,12 @@ public enum LiquidTabMath {
 
     public static func leadingResponse(response: Double, stretch: Double) -> Double {
         let s = clamp(stretch, 0, LiquidTabTuning.maxBlobStretch)
-        return max(LiquidTabTuning.minSpringResponse, response * (1 - 0.28 * s))
+        return max(LiquidTabTuning.minSpringResponse, response * (1 - 0.52 * s))
     }
 
     public static func trailingResponse(response: Double, stretch: Double) -> Double {
         let s = clamp(stretch, 0, LiquidTabTuning.maxBlobStretch)
-        return min(LiquidTabTuning.maxSpringResponse, response * (1 + 0.38 * s))
+        return min(LiquidTabTuning.maxSpringResponse, response * (1 + 0.85 * s))
     }
 
     public static func stretchBounds(restWidth: Double, stretch: Double) -> (min: Double, max: Double) {

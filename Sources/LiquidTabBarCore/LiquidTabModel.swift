@@ -184,7 +184,7 @@ public struct LiquidTabModel: Equatable, Sendable {
             var hide = configuration.reduceMotion ? searchP : local
             if phase == .back && sheet.value > 0.08 { hide = 1 }
             opacities.append(configuration.reduceMotion ? (1 - searchP) : (1 - hide))
-            offsets.append(configuration.reduceMotion ? 0 : hide * 10)
+            offsets.append(configuration.reduceMotion ? 0 : hide * 34)
             scales.append(LiquidTabMath.lerp(1, LiquidTabTuning.enterScale, hide))
             presses.append(press[i].value)
             bounces.append(bounce[i].value)
@@ -200,14 +200,18 @@ public struct LiquidTabModel: Equatable, Sendable {
             barHeight: LiquidTabTuning.barHeight,
             blobLeft: blobL,
             blobRight: blobR,
-            blobHeight: height.value,
+            blobHeight: {
+                let ratio = rest > 1 ? (blobR - blobL) / rest : 1
+                let thin = configuration.reduceMotion ? 1 : max(0.78, 1 - max(0, ratio - 1) * 0.28)
+                return height.value * thin
+            }(),
             blobOpacity: phase == .tabs || phase == .back ? (configuration.reduceMotion ? crossfade.value : 1) : max(0, 1 - searchP * 1.4),
             selectedIndex: selectedIndex,
             searchProgress: searchP,
-            chevronOpacity: chevron.value * LiquidTabMath.easeOut(LiquidTabMath.clamp01((searchP - 0.78) / 0.22)),
-            chevronScale: LiquidTabMath.lerp(LiquidTabTuning.enterScale, 1, chevron.value),
-            chevronX: layout.barX + 22 - (1 - chevron.value) * 12,
-            fieldOpacity: LiquidTabMath.easeOut(LiquidTabMath.clamp01((searchP - 0.78) / 0.22)),
+            chevronOpacity: LiquidTabMath.easeOut(LiquidTabMath.clamp01((searchP - 0.28) / 0.42)),
+            chevronScale: LiquidTabMath.lerp(LiquidTabTuning.enterScale, 1, LiquidTabMath.clamp01((searchP - 0.28) / 0.42)),
+            chevronX: layout.barX + 22 - (1 - LiquidTabMath.clamp01((searchP - 0.28) / 0.42)) * 14,
+            fieldOpacity: LiquidTabMath.easeOut(LiquidTabMath.clamp01((searchP - 0.46) / 0.40)),
             caretOn: caret,
             typedPlaceholder: query.isEmpty ? typed : query,
             suggestionsProgress: sheet.value,
@@ -600,18 +604,19 @@ public struct LiquidTabModel: Equatable, Sendable {
 /// Scripted preview. `dt` is 1/60 s so both ports share a frame.
 public enum LiquidTabReel {
     public static let dt = 1.0 / 60.0
-    public static let motionFrames = 540
-    public static let reduceSpan = 90
+    public static let motionFrames = 620
+    public static let reduceSpan = 70
 
     public static let stills: [LiquidTabStill] = [
         LiquidTabStill(name: "Home over ocean", frame: 8),
-        LiquidTabStill(name: "Blob mid-stretch", frame: 44),
-        LiquidTabStill(name: "Alerts badge", frame: 150),
-        LiquidTabStill(name: "Rubber-band drag", frame: 220),
-        LiquidTabStill(name: "Search morph", frame: 273),
+        LiquidTabStill(name: "Blob mid-stretch", frame: 37),
+        LiquidTabStill(name: "Long jump stretch", frame: 163),
+        LiquidTabStill(name: "Alerts badge", frame: 148),
+        LiquidTabStill(name: "Rubber-band drag", frame: 248),
+        LiquidTabStill(name: "Search morph", frame: 306),
         LiquidTabStill(name: "Sunset suggestions", frame: 400),
-        LiquidTabStill(name: "Dark mode", frame: 470),
-        LiquidTabStill(name: "Settings panel", frame: 520),
+        LiquidTabStill(name: "Dark mode", frame: 500),
+        LiquidTabStill(name: "Settings panel", frame: 560),
     ]
 
     public static var reduceStart: Int { motionFrames }
@@ -633,11 +638,11 @@ public enum LiquidTabReel {
     }
 
     public static func showsSettings(atFrame frame: Int) -> Bool {
-        frame >= 500 && frame < reduceStart
+        frame >= 540 && frame < reduceStart
     }
 
     public static func showsDark(atFrame frame: Int) -> Bool {
-        frame >= 450 && frame < 500
+        frame >= 470 && frame < 540
     }
 
     private static func motionModel(steps: Int) -> LiquidTabModel {
@@ -664,43 +669,46 @@ public enum LiquidTabReel {
 
     private static func apply(frame: Int, to model: inout LiquidTabModel) {
         switch frame {
-        case 36:
-            _ = model.select(1) // Home → Saved, mid-stretch around frame 52
-        case 90:
+        case 30:
+            _ = model.select(1) // Home → Saved
+        case 78:
             _ = model.select(2)
-        case 130:
+        case 112:
             _ = model.select(3) // Alerts with badge
-        case 168:
+        case 156:
+            _ = model.select(0) // start a long jump, then retarget
+        case 162:
+            _ = model.select(3) // mid-flight retarget Home → Alerts
+        case 210:
             _ = model.select(0)
-        case 190:
+        case 228:
             let home = LiquidTabMath.tabCenterX(
                 index: 0,
-                barX: LiquidTabTuning.barInset,
+                barX: (LiquidTabTuning.sceneWidth - LiquidTabTuning.tabsBarWidth) / 2,
                 barWidth: LiquidTabTuning.tabsBarWidth,
                 count: 5
             )
             model.dragBegan(x: home)
-        case 191...228:
-            let t = Double(frame - 190) / 38
+        case 229...258:
+            let t = Double(frame - 228) / 30
             let home = LiquidTabMath.tabCenterX(
                 index: 0,
-                barX: LiquidTabTuning.barInset,
+                barX: (LiquidTabTuning.sceneWidth - LiquidTabTuning.tabsBarWidth) / 2,
                 barWidth: LiquidTabTuning.tabsBarWidth,
                 count: 5
             )
-            let end = home - 120 // rubber-band past the leading edge
-            model.dragMoved(x: LiquidTabMath.lerp(home, end, t), dt: dt)
-        case 229:
+            model.dragMoved(x: LiquidTabMath.lerp(home, home - 150, t), dt: dt)
+        case 259:
             _ = model.dragEnded()
-        case 270:
-            _ = model.select(4) // Search morph
-        case 430:
-            _ = model.closeSearch()
+        case 300:
+            _ = model.select(4)
         case 450:
+            _ = model.closeSearch()
+        case 470:
             var dark = model.configuration
             dark.background = .dark
             model.apply(dark)
-        case 500:
+        case 540:
             var light = model.configuration
             light.background = .light
             model.apply(light)

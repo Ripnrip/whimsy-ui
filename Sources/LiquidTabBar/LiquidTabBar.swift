@@ -110,11 +110,11 @@ public struct LiquidTabBar<Suggestions: View>: View {
     private func glass(_ pose: LiquidTabPose) -> some View {
         let fill = pose.dark ? LiquidTabTuning.glassFillDark : LiquidTabTuning.glassFill
         return Capsule(style: .continuous)
-            .fill(rgb(fill).opacity(pose.dark ? 0.42 : 0.38))
+            .fill(rgb(fill).opacity(pose.dark ? 0.28 : 0.16))
             .background {
                 Capsule(style: .continuous)
                     .fill(.ultraThinMaterial)
-                    .blur(radius: configuration.glassBlur * 0.15)
+                    .blur(radius: configuration.glassBlur * 0.22)
             }
             .overlay {
                 Capsule(style: .continuous)
@@ -155,7 +155,7 @@ public struct LiquidTabBar<Suggestions: View>: View {
 
     private func blob(_ pose: LiquidTabPose) -> some View {
         Capsule(style: .continuous)
-            .fill(rgb(configuration.tint).opacity(pose.dark ? 0.34 : 0.18))
+            .fill(rgb(configuration.tint).opacity(pose.dark ? 0.42 : 0.28))
             .frame(width: max(pose.blobWidth, 8), height: pose.blobHeight)
             .position(
                 x: pose.blobCenter,

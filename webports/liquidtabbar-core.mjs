@@ -4,9 +4,10 @@
 export const TUNING = {
   sceneWidth: 390,
   sceneHeight: 844,
-  barInset: 16,
+  barInset: 15.6,
   barHeight: 64,
-  barBottom: 28,
+  homeIndicatorY: 826,
+  barBottom: 34,
   blobInsetY: 6,
   blobPadX: 4,
   defaultSpringResponse: 0.4,
@@ -14,7 +15,7 @@ export const TUNING = {
   flickDamping: 0.8,
   sheetResponse: 0.3,
   sheetDamping: 0.8,
-  defaultBlobStretch: 0.42,
+  defaultBlobStretch: 0.74,
   minBlobStretch: 0,
   maxBlobStretch: 0.85,
   minSpringResponse: 0.18,
@@ -40,7 +41,7 @@ export const TUNING = {
   staggerMin: 0.03,
   staggerMax: 0.08,
   morphDuration: 0.5,
-  morphExitDuration: 0.14,
+  morphExitDuration: 0.28,
   searchFadeDuration: 0.28,
   sheetDuration: 0.42,
   typeInterval: 0.078,
@@ -58,8 +59,8 @@ export const TUNING = {
 };
 
 TUNING.barY = TUNING.sceneHeight - TUNING.barBottom - TUNING.barHeight;
-TUNING.tabsBarWidth = TUNING.sceneWidth - TUNING.barInset * 2;
-TUNING.searchBarWidth = TUNING.sceneWidth - 12;
+TUNING.tabsBarWidth = TUNING.sceneWidth * 0.92;
+TUNING.searchBarWidth = TUNING.sceneWidth - 8;
 TUNING.barRadius = TUNING.barHeight / 2;
 TUNING.blobHeight = TUNING.barHeight - TUNING.blobInsetY * 2;
 
@@ -91,8 +92,8 @@ export function defaultConfiguration() {
 
 export const REEL = {
   dt: 1 / 60,
-  motionFrames: 540,
-  reduceSpan: 90,
+  motionFrames: 620,
+  reduceSpan: 70,
 };
 REEL.reduceStart = REEL.motionFrames;
 REEL.totalFrames = REEL.motionFrames + REEL.reduceSpan;
@@ -100,13 +101,14 @@ REEL.duration = REEL.totalFrames * REEL.dt;
 
 export const STILLS = [
   { name: "Home over ocean", frame: 8 },
-  { name: "Blob mid-stretch", frame: 44 },
-  { name: "Alerts badge", frame: 150 },
-  { name: "Rubber-band drag", frame: 220 },
-  { name: "Search morph", frame: 273 },
+  { name: "Blob mid-stretch", frame: 37 },
+  { name: "Long jump stretch", frame: 163 },
+  { name: "Alerts badge", frame: 148 },
+  { name: "Rubber-band drag", frame: 248 },
+  { name: "Search morph", frame: 306 },
   { name: "Sunset suggestions", frame: 400 },
-  { name: "Dark mode", frame: 470 },
-  { name: "Settings panel", frame: 520 },
+  { name: "Dark mode", frame: 500 },
+  { name: "Settings panel", frame: 560 },
 ];
 
 export function fmt(x) {
@@ -204,12 +206,12 @@ export function draggedCenter(fingerX, barX, barWidth, count) {
 
 function leadingResponse(response, stretch) {
   const s = clamp(stretch, 0, TUNING.maxBlobStretch);
-  return Math.max(TUNING.minSpringResponse, response * (1 - 0.28 * s));
+  return Math.max(TUNING.minSpringResponse, response * (1 - 0.52 * s));
 }
 
 function trailingResponse(response, stretch) {
   const s = clamp(stretch, 0, TUNING.maxBlobStretch);
-  return Math.min(TUNING.maxSpringResponse, response * (1 + 0.38 * s));
+  return Math.min(TUNING.maxSpringResponse, response * (1 + 0.85 * s));
 }
 
 export function stretchBounds(restWidth, stretch) {
@@ -401,7 +403,7 @@ export class LiquidTabModel {
       let hide = this.configuration.reduceMotion ? searchP : local;
       if (this.phase === "back" && this.sheet.value > 0.08) hide = 1;
       tabOpacity.push(this.configuration.reduceMotion ? 1 - searchP : 1 - hide);
-      tabOffsetX.push(this.configuration.reduceMotion ? 0 : hide * 10);
+      tabOffsetX.push(this.configuration.reduceMotion ? 0 : hide * 34);
       tabScale.push(lerp(1, TUNING.enterScale, hide));
       pressScale.push(this.press[i].value);
       iconBounce.push(this.bounce[i].value);
@@ -416,14 +418,18 @@ export class LiquidTabModel {
       barHeight: TUNING.barHeight,
       blobLeft: blobL,
       blobRight: blobR,
-      blobHeight: this.height.value,
+      blobHeight: (() => {
+        const ratio = rest > 1 ? (blobR - blobL) / rest : 1;
+        const thin = this.configuration.reduceMotion ? 1 : Math.max(0.78, 1 - Math.max(0, ratio - 1) * 0.28);
+        return this.height.value * thin;
+      })(),
       blobOpacity: this.phase === "tabs" || this.phase === "back" ? (this.configuration.reduceMotion ? this.crossfade.value : 1) : Math.max(0, 1 - searchP * 1.4),
       selectedIndex: this.selectedIndex,
       searchProgress: searchP,
-      chevronOpacity: this.chevron.value * easeOut(clamp01((searchP - 0.78) / 0.22)),
-      chevronScale: lerp(TUNING.enterScale, 1, this.chevron.value),
-      chevronX: placed.barX + 22 - (1 - this.chevron.value) * 12,
-      fieldOpacity: easeOut(clamp01((searchP - 0.78) / 0.22)),
+      chevronOpacity: easeOut(clamp01((searchP - 0.28) / 0.42)),
+      chevronScale: lerp(TUNING.enterScale, 1, clamp01((searchP - 0.28) / 0.42)),
+      chevronX: placed.barX + 22 - (1 - clamp01((searchP - 0.28) / 0.42)) * 14,
+      fieldOpacity: easeOut(clamp01((searchP - 0.46) / 0.40)),
       caretOn: caret,
       typedPlaceholder: this.query ? this.query : typed,
       suggestionsProgress: this.sheet.value,
@@ -704,53 +710,58 @@ export class LiquidTabModel {
 
 function applyReel(frame, model) {
   switch (frame) {
-    case 36:
+    case 30:
       model.select(1);
       break;
-    case 90:
+    case 78:
       model.select(2);
       break;
-    case 130:
+    case 112:
       model.select(3);
       break;
-    case 168:
+    case 156:
       model.select(0);
       break;
-    case 190:
-      model.dragBegan(tabCenterX(0, TUNING.barInset, TUNING.tabsBarWidth, 5));
+    case 162:
+      model.select(3);
       break;
-    case 229:
+    case 210:
+      model.select(0);
+      break;
+    case 228:
+      model.dragBegan(tabCenterX(0, (TUNING.sceneWidth - TUNING.tabsBarWidth) / 2, TUNING.tabsBarWidth, 5));
+      break;
+    case 259:
       model.dragEnded();
       break;
-    case 270:
+    case 300:
       model.select(4);
       break;
-    case 430:
+    case 450:
       model.closeSearch();
       break;
-    case 450: {
+    case 470: {
       const dark = { ...model.configuration, background: "dark", tabs: model.configuration.tabs.map((tab) => ({ ...tab })) };
       model.apply(dark);
       break;
     }
-    case 500: {
+    case 540: {
       const light = { ...model.configuration, background: "light", tabs: model.configuration.tabs.map((tab) => ({ ...tab })) };
       model.apply(light);
       break;
     }
     default:
-      if (frame >= 191 && frame <= 228) {
-        const t = (frame - 190) / 38;
-        const home = tabCenterX(0, TUNING.barInset, TUNING.tabsBarWidth, 5);
-        const end = home - 120;
-        model.dragMoved(lerp(home, end, t), REEL.dt);
+      if (frame >= 229 && frame <= 258) {
+        const t = (frame - 228) / 30;
+        const home = tabCenterX(0, (TUNING.sceneWidth - TUNING.tabsBarWidth) / 2, TUNING.tabsBarWidth, 5);
+        model.dragMoved(lerp(home, home - 150, t), REEL.dt);
       }
       break;
   }
 }
 
 export function showsSettings(frame) {
-  return frame >= 500 && frame < REEL.reduceStart;
+  return frame >= 540 && frame < REEL.reduceStart;
 }
 
 export function modelAtFrame(frame) {
@@ -840,7 +851,7 @@ export function goldenTrace() {
     lines.push(note("r", reduced.step(REEL.dt)));
     lines.push(`r ${body(reduced)}`);
   }
-  const frames = STILLS.map((still) => still.frame).concat([0, 36, 37, 270, 271, REEL.totalFrames - 1]);
+  const frames = STILLS.map((still) => still.frame).concat([0, 30, 31, 300, 301, REEL.totalFrames - 1]);
   const seen = [];
   for (const frame of frames) {
     if (seen.includes(frame)) continue;

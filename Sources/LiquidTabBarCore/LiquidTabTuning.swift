@@ -10,12 +10,14 @@ public enum LiquidTabTuning {
     public static let sceneWidth = 390.0
     public static let sceneHeight = 844.0
 
-    public static let barInset = 16.0
+    public static let barInset = 15.6
     public static let barHeight = 64.0
-    public static let barBottom = 28.0
+    /// Home indicator sits near the bottom. The bar floats 16 pt above it.
+    public static let homeIndicatorY = 826.0
+    public static let barBottom = 34.0
     public static var barY: Double { sceneHeight - barBottom - barHeight }
-    public static var tabsBarWidth: Double { sceneWidth - barInset * 2 }
-    public static var searchBarWidth: Double { sceneWidth - 12 }
+    public static var tabsBarWidth: Double { sceneWidth * 0.92 }
+    public static var searchBarWidth: Double { sceneWidth - 8 }
     public static var barRadius: Double { barHeight / 2 }
 
     public static let blobInsetY = 6.0
@@ -30,7 +32,7 @@ public enum LiquidTabTuning {
     public static let sheetResponse = 0.3
     public static let sheetDamping = 0.8
 
-    public static let defaultBlobStretch = 0.42
+    public static let defaultBlobStretch = 0.74
     public static let minBlobStretch = 0.0
     public static let maxBlobStretch = 0.85
     public static let minSpringResponse = 0.18
@@ -61,7 +63,7 @@ public enum LiquidTabTuning {
     public static let staggerMin = 0.030
     public static let staggerMax = 0.080
     public static let morphDuration = 0.50
-    public static let morphExitDuration = 0.14
+    public static let morphExitDuration = 0.28
     public static let searchFadeDuration = 0.28
     public static let sheetDuration = 0.42
     public static let typeInterval = 0.078

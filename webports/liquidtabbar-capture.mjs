@@ -10,7 +10,7 @@ import puppeteer from "puppeteer-core";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const chrome = process.env.CHROME || "/usr/local/bin/google-chrome";
-const types = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".png": "image/png" };
+const types = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".png": "image/png", ".jpg": "image/jpeg" };
 
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://127.0.0.1");
@@ -54,7 +54,7 @@ const gif = join(root, "docs/liquidtabbar.gif");
 await new Promise((resolve, reject) => {
   const child = spawn("ffmpeg", [
     "-y", "-framerate", String(fps), "-i", `${dir}/frame_%04d.png`,
-    "-vf", "fps=30,scale=390:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff:max_colors=160[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3",
+    "-vf", "fps=24,scale=312:-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff:max_colors=56[p];[s1][p]paletteuse=dither=none:diff_mode=rectangle",
     gif,
   ], { stdio: "inherit" });
   child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg ${code}`))));
