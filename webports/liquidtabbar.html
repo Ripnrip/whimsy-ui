@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Liquid Tab Bar</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b2433; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; }
+  #sheet { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<canvas id="sheet" width="10" height="10"></canvas>
+<script type="module">
+import {
+  TUNING, demoAt, STILLS, REEL, LiquidTabModel, defaultConfiguration, nearestTab, modelAtFrame,
+} from "./liquidtabbar-core.mjs";
+
+const W = TUNING.sceneWidth;
+const H = TUNING.sceneHeight;
+const stage = document.querySelector("#stage");
+const sheet = document.querySelector("#sheet");
+const ctx = stage.getContext("2d");
+const sheetCtx = sheet.getContext("2d");
+const driven = new URLSearchParams(location.search).get("drive") === "1";
+
+const media = {};
+function load(name) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => { media[name] = image; resolve(); };
+    image.onerror = reject;
+    image.src = `./liquidtabbar-media/${name}.jpg`;
+  });
+}
+
+const bg = document.createElement("canvas");
+bg.width = W * 2;
+bg.height = H * 2;
+const bgCtx = bg.getContext("2d");
+const blur = document.createElement("canvas");
+blur.width = W * 2;
+blur.height = H * 2;
+const blurCtx = blur.getContext("2d");
+
+function roundRect(c, x, y, w, h, r) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.roundRect(x, y, w, h, radius);
+}
+
+function drawFeed(c, frame, dark) {
+  const photo = dark ? media["ocean-night"] : media["ocean-day"];
+  const scroll = (Math.floor(frame / 12) * 2) % 280;
+  c.drawImage(photo, 0, -scroll * 0.15, W, H + 40);
+  const cards = [
+    { image: media["card-coast"], caption: "Cliff light" },
+    { image: media["card-sail"], caption: "Noon sail" },
+    { image: media["card-beach"], caption: "Foam line" },
+  ];
+  cards.forEach((card, index) => {
+    const y = 118 + index * 196 - scroll;
+    c.save();
+    roundRect(c, 18, y, 354, 176, 22);
+    c.clip();
+    c.drawImage(card.image, 18, y, 354, 176);
+    if (dark) {
+      c.fillStyle = "rgba(2, 8, 16, 0.38)";
+      c.fillRect(18, y, 354, 176);
+    }
+    const shade = c.createLinearGradient(0, y + 110, 0, y + 176);
+    shade.addColorStop(0, "rgba(0,0,0,0)");
+    shade.addColorStop(1, "rgba(0,0,0,0.55)");
+    c.fillStyle = shade;
+    c.fillRect(18, y + 110, 354, 66);
+    c.fillStyle = "#fff";
+    c.font = "700 18px 'DejaVu Sans', sans-serif";
+    c.fillText(card.caption, 34, y + 156);
+    c.restore();
+  });
+}
+
+function captureBackground(frame, dark) {
+  bgCtx.setTransform(2, 0, 0, 2, 0, 0);
+  drawFeed(bgCtx, frame, dark);
+  blurCtx.setTransform(1, 0, 0, 1, 0, 0);
+  blurCtx.filter = "blur(16px)";
+  blurCtx.drawImage(bg, 0, 0);
+  blurCtx.filter = "none";
+}
+
+function refractRim(c, x, y, w, h) {
+  const cap = h * 0.92;
+  const drawCap = (cx, shift) => {
+    c.save();
+    c.beginPath();
+    c.rect(cx - cap / 2, y - 2, cap, h + 4);
+    c.clip();
+    c.translate(cx, y + h / 2);
+    c.scale(1.22, 1.16);
+    c.globalAlpha = 0.9;
+    c.drawImage(bg, -cx + shift, -(y + h / 2), W, H);
+    c.restore();
+  };
+  c.save();
+  roundRect(c, x, y, w, h, h / 2);
+  c.clip();
+  drawCap(x + h / 2, -5);
+  drawCap(x + w - h / 2, 5);
+  c.globalCompositeOperation = "screen";
+  c.globalAlpha = 0.18;
+  c.drawImage(bg, -1.4, 0, W, H);
+  c.globalAlpha = 0.12;
+  c.drawImage(bg, 1.4, 0, W, H);
+  c.restore();
+}
+
+function drawGlass(c, pose) {
+  const x = pose.barX;
+  const y = pose.barY;
+  const w = pose.barWidth;
+  const h = pose.barHeight;
+  const dark = pose.dark;
+  const over = Math.min(0, pose.blobLeft - (x + 2));
+  const bulge = Math.max(0, -over) * 1.35;
+
+  c.save();
+  c.shadowColor = "rgba(0,0,0,0.38)";
+  c.shadowBlur = 22;
+  c.shadowOffsetY = 10;
+  roundRect(c, x - bulge * 0.35, y, w + bulge * 0.15, h, h / 2);
+  c.fillStyle = "rgba(0,0,0,0.01)";
+  c.fill();
+  c.restore();
+
+  c.save();
+  roundRect(c, x - bulge * 0.55, y - bulge * 0.08, w + bulge * 0.2, h + bulge * 0.16, h / 2);
+  c.clip();
+  c.drawImage(blur, 0, 0, W, H);
+  c.fillStyle = dark ? "rgba(8, 16, 24, 0.46)" : "rgba(255,255,255,0.22)";
+  c.fillRect(x - 20, y - 8, w + 40, h + 16);
+  c.restore();
+
+  refractRim(c, x - bulge * 0.4, y, w, h);
+
+  c.save();
+  roundRect(c, x - bulge * 0.55, y - bulge * 0.08, w + bulge * 0.2, h + bulge * 0.16, h / 2);
+  c.clip();
+  const spec = c.createLinearGradient(x, y, x, y + h);
+  spec.addColorStop(0, dark ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.92)");
+  spec.addColorStop(0.16, "rgba(255,255,255,0.08)");
+  spec.addColorStop(0.78, "rgba(0,0,0,0)");
+  spec.addColorStop(1, dark ? "rgba(0,0,0,0.45)" : "rgba(20, 40, 55, 0.28)");
+  c.fillStyle = spec;
+  c.fillRect(x - 8, y, w + 16, h);
+  c.restore();
+
+  c.save();
+  c.strokeStyle = dark ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.95)";
+  c.lineWidth = 1.6;
+  roundRect(c, x - bulge * 0.55 + 0.8, y - bulge * 0.08 + 0.8, w + bulge * 0.2 - 1.6, h + bulge * 0.16 - 1.6, h / 2);
+  c.stroke();
+  c.strokeStyle = dark ? "rgba(0,0,0,0.55)" : "rgba(15, 35, 50, 0.28)";
+  c.lineWidth = 1.2;
+  roundRect(c, x - bulge * 0.4, y + h * 0.55, w, h * 0.42, h / 2);
+  c.stroke();
+  c.restore();
+}
+
+function icon(c, kind, x, y, color) {
+  c.save();
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  c.lineWidth = 2;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  if (kind === "home") {
+    c.beginPath();
+    c.moveTo(x - 9, y + 2);
+    c.lineTo(x, y - 9);
+    c.lineTo(x + 9, y + 2);
+    c.stroke();
+    c.strokeRect(x - 6, y + 1, 12, 9);
+  } else if (kind === "saved") {
+    c.beginPath();
+    c.moveTo(x - 6.5, y - 9);
+    c.lineTo(x + 6.5, y - 9);
+    c.lineTo(x + 6.5, y + 9);
+    c.lineTo(x, y + 3.5);
+    c.lineTo(x - 6.5, y + 9);
+    c.closePath();
+    c.stroke();
+  } else if (kind === "trips") {
+    c.strokeRect(x - 9, y - 4, 18, 12);
+    c.beginPath();
+    c.moveTo(x - 3.5, y - 4);
+    c.lineTo(x - 3.5, y - 9);
+    c.lineTo(x + 3.5, y - 9);
+    c.lineTo(x + 3.5, y - 4);
+    c.stroke();
+  } else if (kind === "alerts") {
+    c.beginPath();
+    c.arc(x, y - 1, 7, Math.PI, 0);
+    c.lineTo(x + 8, y + 6);
+    c.lineTo(x - 8, y + 6);
+    c.closePath();
+    c.stroke();
+    c.beginPath();
+    c.arc(x, y + 8, 1.7, 0, Math.PI * 2);
+    c.fill();
+  } else {
+    c.beginPath();
+    c.arc(x - 1, y - 1, 6, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(x + 3.5, y + 3.5);
+    c.lineTo(x + 9, y + 9);
+    c.stroke();
+  }
+  c.restore();
+}
+
+function drawBar(c, model) {
+  const pose = model.pose();
+  const tabs = model.configuration.tabs;
+  const dark = pose.dark;
+  const y = pose.barY;
+  const h = pose.barHeight;
+  drawGlass(c, pose);
+
+  if (pose.blobOpacity > 0.02 && pose.searchProgress < 0.92) {
+    const blobY = y + (h - pose.blobHeight) / 2;
+    c.save();
+    c.globalAlpha = pose.blobOpacity;
+    c.shadowColor = "rgba(40, 120, 230, 0.35)";
+    c.shadowBlur = 10;
+    roundRect(c, pose.blobLeft, blobY, Math.max(pose.blobWidth, 8), pose.blobHeight, pose.blobHeight / 2);
+    const fill = c.createLinearGradient(pose.blobLeft, blobY, pose.blobLeft, blobY + pose.blobHeight);
+    fill.addColorStop(0, dark ? "rgba(150, 200, 255, 0.55)" : "rgba(120, 186, 255, 0.62)");
+    fill.addColorStop(1, dark ? "rgba(40, 110, 220, 0.42)" : "rgba(36, 122, 240, 0.38)");
+    c.fillStyle = fill;
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = "rgba(255,255,255,0.55)";
+    c.lineWidth = 1;
+    c.stroke();
+    c.restore();
+  }
+
+  const glyphs = ["home", "saved", "trips", "alerts", "search"];
+  const searchSlot = pose.barX + (pose.barWidth / tabs.length) * 4.5;
+  const fieldLeft = pose.barX + 52;
+  tabs.forEach((tab, index) => {
+    const slot = pose.barWidth / tabs.length;
+    let x = pose.barX + slot * (index + 0.5) + pose.tabOffsetX[index];
+    let opacity = pose.tabOpacity[index];
+    if (index === 4 && pose.searchProgress > 0.02) {
+      const slide = Math.min(1, pose.searchProgress / 0.7);
+      x = searchSlot + (fieldLeft - searchSlot) * slide;
+      opacity = Math.max(opacity, 1 - pose.fieldOpacity * 0.15);
+    } else if (pose.searchProgress > 0.98) {
+      opacity = 0;
+    }
+    if (opacity < 0.02) return;
+    const selected = index === pose.selectedIndex && pose.phase === "tabs";
+    const color = selected || (index === 4 && pose.searchProgress > 0.2)
+      ? "#1474f0"
+      : dark ? "rgba(245,248,252,0.92)" : "rgba(18, 42, 68, 0.88)";
+    c.save();
+    c.globalAlpha = opacity;
+    if (opacity < 0.98 && pose.searchProgress < 0.2) c.filter = "blur(1.2px)";
+    c.translate(x, y + h / 2 - (model.configuration.showsLabels && index !== 4 || pose.searchProgress < 0.2 ? 7 : 0));
+    const scale = pose.pressScale[index] * pose.iconBounce[index] * pose.tabScale[index];
+    c.scale(scale, scale);
+    icon(c, glyphs[index] || "home", 0, index === 4 && pose.searchProgress > 0.25 ? 0 : 0, color);
+    if (model.configuration.showsLabels && !(index === 4 && pose.searchProgress > 0.25)) {
+      c.fillStyle = color;
+      c.font = "700 11px 'DejaVu Sans', sans-serif";
+      c.textAlign = "center";
+      c.fillText(tab.title, 0, 22);
+    }
+    if (tab.badge) {
+      c.globalAlpha = opacity * pose.badgeOpacity;
+      c.translate(13, -13);
+      c.scale(pose.badgeScale, pose.badgeScale);
+      c.fillStyle = "#eb3848";
+      roundRect(c, -9, -8, 18, 15, 8);
+      c.fill();
+      c.fillStyle = "#fff";
+      c.font = "700 10px 'DejaVu Sans', sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(String(tab.badge), 0, 0.5);
+    }
+    c.restore();
+    c.filter = "none";
+  });
+
+  if (pose.chevronOpacity > 0.02) {
+    c.save();
+    c.globalAlpha = pose.chevronOpacity;
+    c.translate(pose.chevronX, y + h / 2);
+    c.scale(pose.chevronScale, pose.chevronScale);
+    c.strokeStyle = dark ? "#f4f7fa" : "#12304a";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(5, -8);
+    c.lineTo(-5, 0);
+    c.lineTo(5, 8);
+    c.stroke();
+    c.restore();
+  }
+
+  if (pose.fieldOpacity > 0.02) {
+    c.save();
+    c.globalAlpha = pose.fieldOpacity;
+    c.fillStyle = dark ? "#f4f7fa" : "#12304a";
+    c.font = "600 17px 'DejaVu Sans', sans-serif";
+    c.textAlign = "left";
+    c.textBaseline = "middle";
+    const text = pose.typedPlaceholder || (pose.phase === "search" ? "" : "Search");
+    const textX = pose.barX + 78;
+    c.fillText(text, textX, y + h / 2);
+    if (pose.caretOn || pose.phase === "search") {
+      const width = c.measureText(text).width;
+      c.fillStyle = "#1474f0";
+      c.fillRect(textX + 2 + width, y + h / 2 - 10, 1.8, 20);
+    }
+    c.restore();
+  }
+
+  if (pose.suggestionsProgress > 0.02) {
+    const rise = Math.max(0, pose.suggestionsProgress);
+    const sheetH = 118;
+    c.save();
+    c.translate(pose.barX + pose.barWidth / 2, y);
+    const scale = TUNING.enterScale + (1 - TUNING.enterScale) * rise;
+    c.scale(scale, scale);
+    c.translate(-(pose.barX + pose.barWidth / 2), -y);
+    const sheetY = y - 8 - sheetH * rise;
+    c.globalAlpha = rise;
+    roundRect(c, pose.barX, sheetY, pose.barWidth, sheetH, 20);
+    c.save();
+    c.clip();
+    c.drawImage(blur, 0, 0, W, H);
+    c.fillStyle = dark ? "rgba(8,16,24,0.58)" : "rgba(255,255,255,0.34)";
+    c.fillRect(pose.barX, sheetY, pose.barWidth, sheetH);
+    c.restore();
+    c.strokeStyle = "rgba(255,255,255,0.7)";
+    c.lineWidth = 1.2;
+    roundRect(c, pose.barX, sheetY, pose.barWidth, sheetH, 20);
+    c.stroke();
+    c.fillStyle = dark ? "#f4f7fa" : "#12304a";
+    c.font = "600 15px 'DejaVu Sans', sans-serif";
+    c.textAlign = "left";
+    ["Sunset cliffs", "Sunset sail", "Sunset beach walk"].forEach((item, i) => {
+      c.fillText(item, pose.barX + 20, sheetY + 32 + i * 30);
+    });
+    c.restore();
+  }
+
+  c.fillStyle = dark ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.85)";
+  roundRect(c, W / 2 - 54, TUNING.homeIndicatorY, 108, 5, 3);
+  c.fill();
+}
+
+function drawSettings(c) {
+  c.fillStyle = "rgba(4, 10, 16, 0.42)";
+  c.fillRect(0, 0, W, H);
+  roundRect(c, 16, 150, 358, 540, 26);
+  c.save();
+  c.clip();
+  c.drawImage(blur, 0, 0, W, H);
+  c.fillStyle = "rgba(10, 18, 26, 0.78)";
+  c.fillRect(16, 150, 358, 540);
+  c.restore();
+  c.strokeStyle = "rgba(255,255,255,0.28)";
+  c.lineWidth = 1.2;
+  roundRect(c, 16, 150, 358, 540, 26);
+  c.stroke();
+  c.fillStyle = "#f4f7fa";
+  c.font = "700 20px 'DejaVu Sans', sans-serif";
+  c.fillText("Liquid Tab Bar", 36, 192);
+  const rows = [
+    ["Thickness", 0.62],
+    ["Blur", 0.48],
+    ["Refraction", 0.72],
+    ["Stretch", 0.74],
+    ["Response", 0.40],
+    ["Damping", 1.00],
+  ];
+  rows.forEach((row, i) => {
+    const y = 228 + i * 54;
+    c.fillStyle = "rgba(220,230,236,0.8)";
+    c.font = "600 13px 'DejaVu Sans', sans-serif";
+    c.fillText(row[0], 36, y);
+    c.fillStyle = "rgba(255,255,255,0.16)";
+    roundRect(c, 36, y + 12, 318, 8, 4);
+    c.fill();
+    c.fillStyle = "#4ea0ff";
+    roundRect(c, 36, y + 12, 318 * row[1], 8, 4);
+    c.fill();
+    c.beginPath();
+    c.arc(36 + 318 * row[1], y + 16, 9, 0, Math.PI * 2);
+    c.fill();
+  });
+  c.fillStyle = "#f4f7fa";
+  c.font = "600 14px 'DejaVu Sans', sans-serif";
+  c.fillText("Labels on    Search on    Haptics on", 36, 572);
+  c.fillStyle = "rgba(220,230,236,0.75)";
+  c.font = "500 13px 'DejaVu Sans', sans-serif";
+  c.fillText("Background  Light", 36, 602);
+}
+
+function drawScene(c, model, frame, settings, label) {
+  const pose = model.pose();
+  captureBackground(frame, pose.dark);
+  c.drawImage(bg, 0, 0, W, H);
+  drawBar(c, model);
+  if (settings) drawSettings(c);
+  if (label) {
+    c.fillStyle = "rgba(0,0,0,0.45)";
+    roundRect(c, 16, 16, 132, 28, 14);
+    c.fill();
+    c.fillStyle = "#fff";
+    c.font = "700 13px 'DejaVu Sans', sans-serif";
+    c.fillText(label, 28, 35);
+  }
+}
+
+function paintStage(model, frame, settings, label) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawScene(ctx, model, frame, settings, label);
+}
+
+await Promise.all([
+  load("ocean-day"),
+  load("ocean-night"),
+  load("card-coast"),
+  load("card-sail"),
+  load("card-beach"),
+]);
+
+if (!driven) {
+  const live = new LiquidTabModel(defaultConfiguration());
+  let last = 0;
+  let frame = 0;
+  stage.addEventListener("pointerdown", (event) => {
+    const bounds = stage.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width) * W;
+    const pose = live.pose();
+    if (live.phase === "search" && x < pose.barX + 40) {
+      live.closeSearch();
+      return;
+    }
+    live.select(nearestTab(x, pose.barX, pose.barWidth, live.count));
+  });
+  const tick = (now) => {
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
+    last = now;
+    if (dt > 0) live.step(dt);
+    frame += 1;
+    paintStage(live, frame, false);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+const SLOW_START = 30;
+const SLOW_END = 52;
+const BASE = REEL.duration;
+const SLOW = (SLOW_END - SLOW_START) * REEL.dt * 2;
+
+window.renderAt = (time) => {
+  if (time <= BASE) {
+    const sample = demoAt(time);
+    const settings = sample.frame >= 540 && sample.frame < REEL.reduceStart;
+    paintStage(sample.model, sample.frame, settings);
+    return { phase: sample.model.phase, frame: sample.frame };
+  }
+  const local = (time - BASE) / 2;
+  const frame = Math.min(SLOW_END, SLOW_START + Math.floor(local / REEL.dt + 0.5));
+  paintStage(modelAtFrame(frame), frame, false, "Slow motion");
+  return { phase: "slow", frame };
+};
+
+window.renderSheet = () => {
+  const panelW = 280;
+  const cropY = 430;
+  const cropH = 414;
+  const panelH = Math.round(cropH * (panelW / W));
+  const cols = 3;
+  const labelH = 28;
+  const gap = 16;
+  const rows = Math.ceil(STILLS.length / cols);
+  const width = gap + cols * (panelW + gap);
+  const height = gap + rows * (labelH + panelH + gap);
+  sheet.width = width * 2;
+  sheet.height = height * 2;
+  sheet.style.width = `${width}px`;
+  sheet.style.height = `${height}px`;
+  sheetCtx.setTransform(2, 0, 0, 2, 0, 0);
+  sheetCtx.fillStyle = "#d5e2e8";
+  sheetCtx.fillRect(0, 0, width, height);
+  STILLS.forEach((still, index) => {
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    const px = gap + col * (panelW + gap);
+    const py = gap + row * (labelH + panelH + gap);
+    sheetCtx.fillStyle = "#1c333e";
+    sheetCtx.font = "600 13px 'DejaVu Sans', sans-serif";
+    sheetCtx.textAlign = "left";
+    sheetCtx.textBaseline = "middle";
+    sheetCtx.fillText(still.name, px, py + 12);
+    const snapshot = document.createElement("canvas");
+    snapshot.width = W * 2;
+    snapshot.height = H * 2;
+    const snap = snapshot.getContext("2d");
+    snap.setTransform(2, 0, 0, 2, 0, 0);
+    const model = demoAt(still.frame / 60).model;
+    const settings = still.frame >= 540 && still.frame < REEL.reduceStart;
+    drawScene(snap, model, still.frame, settings);
+    const top = settings ? 140 : cropY;
+    const tall = settings ? 620 : cropH;
+    const drawH = Math.round(tall * (panelW / W));
+    sheetCtx.drawImage(snapshot, 0, top * 2, W * 2, tall * 2, px, py + labelH, panelW, drawH);
+  });
+  sheet.style.display = "block";
+  stage.style.display = "none";
+  document.body.style.background = "#d5e2e8";
+  return { width, height };
+};
+
+window.__ready = true;
+window.__demoDuration = BASE + SLOW;
+</script>
+</body>
+</html>
