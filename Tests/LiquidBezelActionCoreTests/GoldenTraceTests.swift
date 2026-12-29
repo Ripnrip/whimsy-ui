@@ -86,7 +86,7 @@ enum LiquidBezelGolden {
     }
 
     private static func reel() -> [String] {
-        let frames = LiquidBezelReel.stills.map(\.frame) + [0, 22, 26, 70, 112, 172, 268, 400, LiquidBezelReel.totalFrames - 1]
+        let frames = LiquidBezelReel.stills.map(\.frame) + [0, 24, 28, 36, 78, 122, 192, 330, 468, LiquidBezelReel.totalFrames - 1]
         var seen: [Int] = []
         var lines: [String] = []
         for frame in frames where !seen.contains(frame) {
@@ -108,6 +108,7 @@ enum LiquidBezelGolden {
             fmt(model.morph),
             fmt(model.islandProgress),
             fmt(model.pressScale),
+            fmt(model.bezelBulge),
             fmt(pill.x),
             fmt(pill.y),
             fmt(pill.scale),

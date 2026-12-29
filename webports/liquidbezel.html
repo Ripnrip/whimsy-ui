@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Liquid Bezel Action</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #121214; }
+  html, body { margin: 0; height: 100%; background: #0c0c0e; }
   body { display: flex; align-items: center; justify-content: center; }
   canvas { display: block; }
   #sheet { display: none; }
@@ -15,7 +15,7 @@
 <canvas id="sheet" width="10" height="10"></canvas>
 <script type="module">
 import {
-  TUNING, MODES, demoAt, DEMO_STILLS, DEMO_DURATION, LiquidBezelModel, neckWidth,
+  TUNING, demoAt, DEMO_STILLS, DEMO_DURATION, LiquidBezelModel,
 } from "./liquidbezel-core.mjs";
 
 const W = TUNING.sceneWidth;
@@ -47,119 +47,89 @@ function roundRect(c, x, y, w, h, r) {
   c.closePath();
 }
 
+function drawBell(c) {
+  c.beginPath();
+  c.moveTo(-5.2, -0.4);
+  c.bezierCurveTo(-5.2, -6.4, 5.2, -6.4, 5.2, -0.4);
+  c.lineTo(6.6, 3.2);
+  c.lineTo(-6.6, 3.2);
+  c.closePath();
+  c.fill();
+  c.beginPath();
+  c.arc(0, 5.1, 1.7, 0, Math.PI * 2);
+  c.fill();
+  c.lineWidth = 1.7;
+  c.beginPath();
+  c.moveTo(-7.2, 6.4);
+  c.lineTo(7.2, -6.6);
+  c.stroke();
+}
+
+function drawFlashlight(c) {
+  c.beginPath();
+  c.moveTo(-3.2, -7.2);
+  c.lineTo(3.2, -7.2);
+  c.lineTo(4.4, -3.4);
+  c.lineTo(-4.4, -3.4);
+  c.closePath();
+  c.fill();
+  roundRect(c, -3.1, -3.2, 6.2, 10.2, 1.4);
+  c.fill();
+  c.fillStyle = "rgba(255,255,255,0.85)";
+  c.fillRect(-1.5, -6.2, 3, 1.5);
+  c.strokeStyle = c.fillStyle;
+  c.lineWidth = 1.3;
+  c.beginPath();
+  c.moveTo(-5.6, -8.4);
+  c.lineTo(-7.2, -10.2);
+  c.moveTo(0, -8.8);
+  c.lineTo(0, -11);
+  c.moveTo(5.6, -8.4);
+  c.lineTo(7.2, -10.2);
+  c.stroke();
+}
+
+function drawMoon(c) {
+  c.beginPath();
+  c.arc(-0.4, 0.2, 6.4, 0.55, Math.PI * 1.72);
+  c.arc(2.4, -1.1, 5.3, Math.PI * 1.58, 0.72, true);
+  c.closePath();
+  c.fill();
+}
+
 function drawIcon(c, mode, x, y, size) {
   c.save();
   c.translate(x, y);
-  c.strokeStyle = rgb(mode.tint);
   c.fillStyle = rgb(mode.tint);
-  c.lineWidth = 1.8;
+  c.strokeStyle = rgb(mode.tint);
   c.lineCap = "round";
   c.lineJoin = "round";
   const s = size / 16;
   c.scale(s, s);
-  if (mode.id === "silent") {
-    c.beginPath();
-    c.moveTo(-5, -1);
-    c.quadraticCurveTo(-5, -6, 0, -6);
-    c.quadraticCurveTo(5, -6, 5, -1);
-    c.lineTo(6.5, 3);
-    c.lineTo(-6.5, 3);
-    c.closePath();
-    c.fill();
-    c.beginPath();
-    c.arc(0, 5, 1.6, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.moveTo(-7, 7);
-    c.lineTo(7, -7);
-    c.stroke();
-  } else if (mode.id === "flashlight") {
-    c.fillRect(-3, -7, 6, 4);
-    c.beginPath();
-    c.moveTo(-4, -3);
-    c.lineTo(4, -3);
-    c.lineTo(3, 7);
-    c.lineTo(-3, 7);
-    c.closePath();
-    c.fill();
-  } else if (mode.id === "focus") {
-    c.beginPath();
-    c.arc(0, 0, 6.2, 0.4, Math.PI * 1.7);
-    c.arc(2.2, -1.2, 5.2, Math.PI * 1.55, 0.55, true);
-    c.closePath();
-    c.fill();
-  } else if (mode.id === "camera") {
-    roundRect(c, -7, -4, 14, 10, 2);
-    c.fill();
-    c.fillStyle = "#111";
-    c.beginPath();
-    c.arc(0, 1, 2.6, 0, Math.PI * 2);
-    c.fill();
-  } else {
+  if (mode.id === "silent") drawBell(c);
+  else if (mode.id === "flashlight") drawFlashlight(c);
+  else if (mode.id === "focus") drawMoon(c);
+  else {
     c.beginPath();
     c.arc(0, 0, 6, 0, Math.PI * 2);
-    c.stroke();
+    c.fill();
   }
   c.restore();
 }
 
-function drawGoo(c, model) {
-  if (model.reduceMotion || model.displayedProgress < 0.01) return;
-  const pose = model.pill;
-  const neck = model.neckWidth;
-  if (neck <= 0.4) return;
-  const ink = document.createElement("canvas");
-  ink.width = W;
-  ink.height = H;
-  const g = ink.getContext("2d");
-  g.fillStyle = "#fff";
-  g.beginPath();
-  g.ellipse(TUNING.buttonCenter.x, TUNING.buttonCenter.y, 16 + 4 * (1 - model.displayedProgress), 18, 0, 0, Math.PI * 2);
-  g.fill();
-  if (neck > 0.4) {
-    roundRect(g, TUNING.buttonCenter.x, TUNING.buttonCenter.y - neck / 2, Math.max(8, pose.x - TUNING.buttonCenter.x + 10), neck, neck / 2);
-    g.fill();
-  }
-  g.save();
-  g.translate(pose.x, pose.y + pose.height / 2);
-  g.scale(pose.scale, pose.scale);
-  g.translate(0, -pose.height / 2);
-  roundRect(g, 0, 0, pose.width, pose.height, pose.corner);
-  g.fill();
-  g.restore();
-
-  const soft = document.createElement("canvas");
-  soft.width = W;
-  soft.height = H;
-  const s = soft.getContext("2d");
-  s.filter = `blur(${10 + 6 * model.configuration.liquid}px)`;
-  s.drawImage(ink, 0, 0);
-  const image = s.getImageData(0, 0, W, H);
-  const data = image.data;
-  for (let i = 0; i < data.length; i += 4) {
-    const a = data[i + 3];
-    if (a > 118) {
-      data[i] = 255;
-      data[i + 1] = 255;
-      data[i + 2] = 255;
-      data[i + 3] = 255;
-    } else {
-      data[i + 3] = 0;
-    }
-  }
-  s.putImageData(image, 0, 0);
-  c.drawImage(soft, 0, 0);
-}
-
 function drawPhone(c) {
-  c.fillStyle = "#121214";
+  c.fillStyle = "#0c0c0e";
   c.fillRect(0, 0, W, H);
 
   roundRect(c, TUNING.phoneX, TUNING.phoneY, TUNING.phoneWidth, TUNING.phoneHeight, TUNING.phoneCorner);
-  c.fillStyle = "#1e1e20";
+  const metal = c.createLinearGradient(TUNING.phoneX, TUNING.phoneY, TUNING.phoneX + 28, TUNING.phoneY);
+  metal.addColorStop(0, "#3a3a40");
+  metal.addColorStop(0.35, "#1a1a1e");
+  metal.addColorStop(1, "#121214");
+  c.fillStyle = metal;
   c.fill();
-  c.strokeStyle = "rgba(255,255,255,0.08)";
-  c.lineWidth = 1.5;
+  c.strokeStyle = "rgba(255,255,255,0.16)";
+  c.lineWidth = 1.4;
   c.stroke();
 
   const sx = TUNING.screenX;
@@ -172,19 +142,6 @@ function drawPhone(c) {
   c.fillStyle = wall;
   c.fill();
 
-  c.save();
-  roundRect(c, sx, sy, TUNING.screenWidth, TUNING.screenHeight, TUNING.screenCorner);
-  c.clip();
-  c.fillStyle = "rgba(255,255,255,0.04)";
-  c.beginPath();
-  c.ellipse(sx + 80, sy + 220, 90, 140, 0.4, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "rgba(120,140,200,0.08)";
-  c.beginPath();
-  c.ellipse(sx + 190, sy + 420, 110, 80, -0.3, 0, Math.PI * 2);
-  c.fill();
-  c.restore();
-
   const island = TUNING.islandCenter;
   roundRect(c, island.x - TUNING.islandWidth / 2, island.y - TUNING.islandHeight / 2, TUNING.islandWidth, TUNING.islandHeight, 16);
   c.fillStyle = "#050506";
@@ -192,52 +149,108 @@ function drawPhone(c) {
 
   roundRect(
     c,
-    TUNING.phoneX - 3,
+    TUNING.phoneX - 3.5,
     TUNING.buttonCenter.y - TUNING.buttonHeight / 2,
-    TUNING.buttonWidth,
+    TUNING.buttonWidth + 1,
     TUNING.buttonHeight,
     2,
   );
-  c.fillStyle = "#3a3a3e";
+  c.fillStyle = "#4a4a52";
   c.fill();
 }
 
-function drawPill(c, model) {
+function drawLiquid(c, model) {
+  if (model.reduceMotion) return;
+  const active = model.bezelBulge > 0.02 || model.displayedProgress > 0.01;
+  if (!active) return;
+
+  const x0 = Math.floor(TUNING.phoneX - 28);
+  const y0 = Math.floor(TUNING.buttonCenter.y - 78);
+  const x1 = Math.ceil(TUNING.phoneX + TUNING.bezel + TUNING.pillGap + TUNING.pillWidth + 18);
+  const y1 = Math.ceil(TUNING.buttonCenter.y + 78);
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const layer = document.createElement("canvas");
+  layer.width = w;
+  layer.height = h;
+  const lc = layer.getContext("2d");
+  const img = lc.createImageData(w, h);
+  const data = img.data;
+  const detach = Math.min(1, Math.max(0, (model.displayedProgress - 0.42) / 0.4));
+  const edge = TUNING.screenX;
+
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const wx = x0 + x + 0.5;
+      const wy = y0 + y + 0.5;
+      const d = model.field(wx, wy);
+      if (d > 1.2) continue;
+      const cover = Math.min(1, Math.max(0, 0.65 - d));
+      if (cover <= 0.02) continue;
+      const along = Math.min(1, Math.max(0, (wx - edge + 6) / 54));
+      const white = detach * along;
+      const spec = Math.max(0, 1 - Math.abs(d + 1.1) * 0.7) * (1 - white);
+      const metal = 28 + 34 * spec + 10 * (1 - along);
+      const r = metal + (248 - metal) * white;
+      const g = metal + (248 - metal) * white;
+      const b = metal + 4 + (250 - metal) * white;
+      const i = (y * w + x) * 4;
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+      data[i + 3] = Math.round(255 * cover);
+    }
+  }
+  lc.putImageData(img, 0, 0);
+  c.drawImage(layer, x0, y0);
+
+  // After the neck snaps, the pill is a separate white capsule.
+  if (model.neckWidth <= 0.4 && model.displayedProgress > 0.2) {
+    const pose = model.pill;
+    c.save();
+    c.translate(pose.x, pose.y + pose.height / 2);
+    c.scale(pose.scale, pose.scale);
+    c.translate(0, -pose.height / 2);
+    roundRect(c, 0, 0, pose.width, pose.height, pose.corner);
+    c.fillStyle = "#f7f7f8";
+    c.fill();
+    c.restore();
+  }
+}
+
+function drawPillLabels(c, model) {
   const pose = model.pill;
-  if (pose.opacity < 0.02) return;
+  if (pose.opacity < 0.02 || model.displayedProgress < 0.28) return;
   const mode = model.mode;
   const prev = model.previousMode;
   const morphing = model.phase === "morphing";
   const t = model.morph;
+  const reveal = Math.min(1, Math.max(0, (model.displayedProgress - 0.28) / 0.22));
 
   c.save();
-  c.globalAlpha = pose.opacity;
+  c.beginPath();
+  c.rect(TUNING.phoneX, 0, W, H);
+  c.clip();
+  c.globalAlpha = reveal;
   c.translate(pose.x, pose.y + pose.height / 2);
   c.scale(pose.scale, pose.scale);
   c.translate(0, -pose.height / 2);
-  c.shadowColor = "rgba(0,0,0,0.28)";
-  c.shadowBlur = 16;
-  c.shadowOffsetY = 4;
-  roundRect(c, 0, 0, pose.width, pose.height, pose.corner);
-  c.fillStyle = "#fff";
-  c.fill();
-  c.shadowColor = "transparent";
 
   const iconX = 24;
   const iconY = pose.height / 2;
   if (morphing) {
     c.save();
-    c.globalAlpha = pose.opacity * (1 - t);
+    c.globalAlpha = reveal * (1 - t);
     c.filter = `blur(${TUNING.morphBlur * t}px)`;
-    drawIcon(c, prev, iconX, iconY, 16);
+    drawIcon(c, prev, iconX, iconY, 17);
     c.restore();
     c.save();
-    c.globalAlpha = pose.opacity * t;
+    c.globalAlpha = reveal * t;
     c.filter = `blur(${TUNING.morphBlur * (1 - t)}px)`;
-    drawIcon(c, mode, iconX, iconY, 16);
+    drawIcon(c, mode, iconX, iconY, 17);
     c.restore();
   } else {
-    drawIcon(c, mode, iconX, iconY, 16);
+    drawIcon(c, mode, iconX, iconY, 17);
   }
 
   c.textAlign = "left";
@@ -245,7 +258,7 @@ function drawPill(c, model) {
   if (morphing) {
     c.fillStyle = "#111";
     c.font = "600 15px 'DejaVu Sans', sans-serif";
-    c.globalAlpha = pose.opacity * (1 - t);
+    c.globalAlpha = reveal * (1 - t);
     c.fillText(prev.title, 44, 23 - t * 6);
     c.fillStyle = "rgba(0,0,0,0.55)";
     c.font = "500 12px 'DejaVu Sans', sans-serif";
@@ -253,37 +266,44 @@ function drawPill(c, model) {
   }
   c.fillStyle = "#111";
   c.font = "600 15px 'DejaVu Sans', sans-serif";
-  c.globalAlpha = pose.opacity * (morphing ? t : 1);
+  c.globalAlpha = reveal * (morphing ? t : 1);
   c.fillText(mode.title, 44, 23 + (morphing ? (1 - t) * 6 : 0));
   c.fillStyle = "rgba(0,0,0,0.55)";
   c.font = "500 12px 'DejaVu Sans', sans-serif";
   const subT = morphing ? Math.min(1, Math.max(0, (t - 0.12) / 0.88)) : 1;
-  c.globalAlpha = pose.opacity * subT;
+  c.globalAlpha = reveal * subT;
   c.fillText(mode.subtitle, 44, 40 + (morphing ? (1 - subT) * 6 : 0));
   c.restore();
 
-  if (model.holdFill > 0.01) {
-    c.save();
-    c.globalAlpha = pose.opacity;
-    c.translate(pose.x, pose.y + pose.height / 2);
-    c.scale(pose.scale, pose.scale);
-    c.translate(0, -pose.height / 2);
-    c.strokeStyle = rgb(mode.tint);
-    c.lineWidth = 3;
-    c.lineCap = "round";
-    const pad = 5;
-    const x = -pad;
-    const y = -pad;
-    const w = pose.width + pad * 2;
-    const h = pose.height + pad * 2;
-    const r = pose.corner + 4;
-    // Approximate a rounded-rect trim with a dash around the perimeter.
-    const peri = 2 * (w + h - 2 * r) + 2 * Math.PI * r;
-    c.setLineDash([peri * model.holdFill, peri]);
-    roundRect(c, x, y, w, h, r);
-    c.stroke();
-    c.restore();
-  }
+  if (model.holdFill > 0.01) drawHoldRing(c, model, pose);
+}
+
+function drawHoldRing(c, model, pose) {
+  c.save();
+  c.beginPath();
+  c.rect(TUNING.phoneX, 0, W, H);
+  c.clip();
+  c.translate(pose.x, pose.y + pose.height / 2);
+  c.scale(pose.scale, pose.scale);
+  c.translate(0, -pose.height / 2);
+  const pad = 4;
+  const x = -pad;
+  const y = -pad;
+  const w = pose.width + pad * 2;
+  const h = pose.height + pad * 2;
+  const r = Math.min(pose.corner + pad, h / 2);
+  c.strokeStyle = rgb(model.mode.tint);
+  c.lineWidth = 3;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  const peri = 2 * (w - 2 * r) + 2 * (h - 2 * r) + 2 * Math.PI * r;
+  c.setLineDash([Math.max(0.01, peri * model.holdFill), peri]);
+  // roundRect starts at the top edge, just after the left corner. Shift so the fill starts at top centre.
+  c.lineDashOffset = -(w / 2 - r);
+  roundRect(c, x, y, w, h, r);
+  c.stroke();
+  c.setLineDash([]);
+  c.restore();
 }
 
 function drawIsland(c, model) {
@@ -292,6 +312,13 @@ function drawIsland(c, model) {
   const glyphMode = model.phase === "morphing" && model.morph < 0.45 ? model.previousMode : model.mode;
   c.save();
   c.globalAlpha = model.islandProgress;
+  const glow = c.createRadialGradient(p.x, p.y, 1, p.x, p.y, TUNING.islandGlow + 8);
+  glow.addColorStop(0, rgb(glyphMode.tint, 0.55 * model.islandProgress));
+  glow.addColorStop(1, rgb(glyphMode.tint, 0));
+  c.fillStyle = glow;
+  c.beginPath();
+  c.arc(p.x, p.y, TUNING.islandGlow + 8, 0, Math.PI * 2);
+  c.fill();
   const scale = 0.94 + 0.06 * model.islandProgress;
   c.translate(p.x, p.y);
   c.scale(scale, scale);
@@ -300,22 +327,21 @@ function drawIsland(c, model) {
 }
 
 function drawSettings(c) {
-  c.fillStyle = "rgba(18,18,20,0.72)";
-  c.fillRect(0, 560, W, 284);
-  roundRect(c, 16, 576, 358, 248, 18);
+  c.fillStyle = "rgba(12,12,14,0.78)";
+  c.fillRect(0, 620, W, 224);
+  roundRect(c, 16, 636, 358, 190, 18);
   c.fillStyle = "#1c1c1f";
   c.fill();
   c.fillStyle = "#f2f2f4";
   c.font = "600 16px 'DejaVu Sans', sans-serif";
-  c.fillText("Liquid Bezel", 32, 604);
+  c.fillText("Liquid Bezel", 32, 664);
   const rows = [
     ["Viscosity", 0.55],
     ["Neck", 0.42],
-    ["Pill corner", 0.6],
-    ["Idle timeout", 0.28],
+    ["Retract damping", 0.8],
   ];
   rows.forEach((row, i) => {
-    const y = 628 + i * 42;
+    const y = 688 + i * 40;
     c.fillStyle = "rgba(255,255,255,0.55)";
     c.font = "500 12px 'DejaVu Sans', sans-serif";
     c.fillText(row[0], 32, y);
@@ -329,16 +355,25 @@ function drawSettings(c) {
   });
 }
 
-function drawScene(c, model, settings = false) {
+function drawWorld(c, model) {
   drawPhone(c);
-  drawGoo(c, model);
-  drawPill(c, model);
+  drawLiquid(c, model);
+  drawPillLabels(c, model);
   drawIsland(c, model);
+}
+
+function drawScene(c, model, settings = false) {
+  c.save();
+  c.setTransform(TUNING.cropScale, 0, 0, TUNING.cropScale, -TUNING.cropX * TUNING.cropScale, -TUNING.cropY * TUNING.cropScale);
+  drawWorld(c, model);
+  c.restore();
   if (settings) drawSettings(c);
 }
 
 function hitsButton(x, y) {
-  return Math.abs(x - TUNING.buttonCenter.x) < 28 && Math.abs(y - TUNING.buttonCenter.y) < 40;
+  const wx = x / TUNING.cropScale + TUNING.cropX;
+  const wy = y / TUNING.cropScale + TUNING.cropY;
+  return Math.abs(wx - TUNING.buttonCenter.x) < 28 && Math.abs(wy - TUNING.buttonCenter.y) < 40;
 }
 
 if (!driven) {
@@ -371,17 +406,16 @@ if (!driven) {
 
 window.renderAt = (time) => {
   const frame = Math.round(time / (1 / 60));
-  const settings = frame >= 480;
-  drawScene(ctx, demoAt(time), settings);
+  drawScene(ctx, demoAt(time), frame >= 580);
 };
 
 window.renderSheet = () => {
-  const panelW = 180;
+  const panelW = 168;
   const panelH = Math.round(H * (panelW / W));
-  const cols = 4;
-  const labelH = 28;
-  const gap = 16;
-  const rows = 2;
+  const cols = 3;
+  const labelH = 26;
+  const gap = 14;
+  const rows = 3;
   const width = gap + cols * (panelW + gap);
   const height = gap + rows * (labelH + panelH + gap);
   sheet.width = width * 2;

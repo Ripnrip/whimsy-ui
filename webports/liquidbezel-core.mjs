@@ -14,7 +14,7 @@ export const TUNING = {
   popResponse: 0.4,
   popDamping: 1,
   retractResponse: 0.32,
-  retractDamping: 1,
+  retractDamping: 0.8,
   minResponse: 0.18,
   maxResponse: 0.8,
   minDamping: 0.7,
@@ -26,8 +26,8 @@ export const TUNING = {
   pressDuration: 0.12,
   pressHysteresis: 10,
   holdArm: 0.38,
-  holdFillDuration: 0.85,
-  holdReleaseDuration: 0.12,
+  holdFillDuration: 1.2,
+  holdReleaseDuration: 0.16,
   morphDuration: 0.22,
   morphBlur: 2,
   labelStagger: 0.045,
@@ -50,13 +50,18 @@ export const TUNING = {
   buttonOffsetY: 168,
   pillWidth: 176,
   pillHeight: 54,
-  pillGap: 14,
+  pillGap: 28,
   pillEnterScale: 0.94,
   buttonRadius: 16,
   pillBlobRadius: 22,
-  islandGlyphSize: 14,
+  islandGlyphSize: 18,
+  islandGlow: 10,
   islandEnterResponse: 0.36,
   islandEnterDamping: 1,
+  cropScale: 1.58,
+  cropX: 22,
+  cropY: 52,
+  sdfBlend: 16,
 };
 
 TUNING.phoneCenterX = TUNING.phoneX + TUNING.phoneWidth / 2;
@@ -84,18 +89,19 @@ export const MODES = [
   { id: "shortcut", symbol: "square.grid.2x2.fill", tint: [0.98, 0.52, 0.22], title: "Shortcut", subtitle: "Run" },
 ];
 
-export const REEL = { dt: 1 / 60, totalFrames: 540 };
+export const REEL = { dt: 1 / 60, totalFrames: 640 };
 REEL.duration = REEL.totalFrames * REEL.dt;
 
 export const DEMO_STILLS = [
   { name: "Idle", frame: 8 },
-  { name: "Mid-stretch", frame: 26 },
-  { name: "Silent", frame: 70 },
-  { name: "Flashlight", frame: 130 },
-  { name: "Focus", frame: 190 },
-  { name: "Hold ring", frame: 268 },
-  { name: "Retract", frame: 400 },
-  { name: "Settings", frame: 500 },
+  { name: "Press-down", frame: 24 },
+  { name: "Mid-stretch", frame: 36 },
+  { name: "Silent", frame: 78 },
+  { name: "Flashlight", frame: 150 },
+  { name: "Focus", frame: 220 },
+  { name: "Hold ring", frame: 330 },
+  { name: "Retract", frame: 468 },
+  { name: "Settings", frame: 600 },
 ];
 export const DEMO_DURATION = REEL.duration;
 
@@ -156,14 +162,66 @@ export function pillPose(progress, pressScale, corner, reduceMotion) {
     return { x: restX, y: restY, width: w, height: h, corner, scale, opacity: p, anchorX: 0, anchorY: 0.5 };
   }
   const scale = lerp(TUNING.pillEnterScale, 1, p) * pressScale;
-  const collapsedX = TUNING.buttonCenter.x + 6;
+  const collapsedX = TUNING.phoneX - 10;
   const x = lerp(collapsedX, restX, p);
   const y = TUNING.buttonCenter.y - h / 2;
   return {
     x, y, width: w, height: h, corner, scale,
-    opacity: easeOut(Math.min(1, p * 1.35)),
+    opacity: p > 0.01 ? 1 : 0,
     anchorX: 0, anchorY: 0.5,
   };
+}
+
+function smoothMin(a, b, k) {
+  if (!(k > 0)) return Math.min(a, b);
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
+}
+
+function sdRoundRect(px, py, x, y, w, h, r) {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const qx = Math.abs(px - cx) - w / 2 + r;
+  const qy = Math.abs(py - cy) - h / 2 + r;
+  const ox = Math.max(qx, 0);
+  const oy = Math.max(qy, 0);
+  return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r;
+}
+
+function sdCapsule(px, py, ax, ay, bx, by, radius) {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const len2 = abx * abx + aby * aby;
+  let t = 0;
+  if (len2 > 0) t = Math.min(Math.max(((px - ax) * abx + (py - ay) * aby) / len2, 0), 1);
+  return Math.hypot(px - (ax + abx * t), py - (ay + aby * t)) - radius;
+}
+
+export function fieldAt(px, py, progress, pill, bulge, liquid, thickness) {
+  const p = clamp01(progress);
+  const b = Math.max(bulge, 0);
+  const rail = sdRoundRect(
+    px, py,
+    TUNING.phoneX + 1 - 5 - 7 * b,
+    TUNING.buttonCenter.y - 46 - 10 * b,
+    14 + 10 * b,
+    92 + 20 * b,
+    7 + 3 * b,
+  );
+  const neckR = Math.max(neckWidth(p, liquid, thickness) / 2, 0);
+  const reach = neckR > 0.3 ? (15 + 8 * b + 3 * (1 - p)) : (11 + 7 * b);
+  const button = Math.hypot(px - (TUNING.buttonCenter.x - 4 * b), py - TUNING.buttonCenter.y) - reach;
+  const neck = neckR > 0.3
+    ? sdCapsule(px, py, TUNING.buttonCenter.x, TUNING.buttonCenter.y, pill.x + 8, TUNING.buttonCenter.y, neckR)
+    : 1000;
+  const pillSDF = sdRoundRect(px, py, pill.x, pill.y, pill.width * pill.scale, pill.height * pill.scale, Math.min(pill.corner, pill.height * pill.scale / 2));
+  const k = TUNING.sdfBlend + 14 * clamp01(liquid);
+  let s = smoothMin(rail, button, k);
+  s = smoothMin(s, neck, k);
+  if (neckR > 0.3 && p > 0.02) {
+    s = smoothMin(s, pillSDF, k * (0.35 + 0.65 * (1 - Math.min(1, p / Math.max(snapProgress(liquid), 0.01)))));
+  }
+  return s;
 }
 
 export function islandGlyph(progress) {
@@ -229,10 +287,12 @@ export class LiquidBezelModel {
     this.morph = 1;
     this.islandProgress = 0;
     this.pressScale = 1;
+    this.bezelBulge = 0;
     this.fingerDown = false;
     this.progress = springMake(0, this.configuration.popResponse, this.configuration.popDamping);
     this.island = springMake(0, TUNING.islandEnterResponse, TUNING.islandEnterDamping);
     this.press = springMake(1, 0.22, 1);
+    this.bulge = springMake(0, 0.28, 1);
     this.idleClock = 0;
     this.holdClock = 0;
     this.morphClock = TUNING.morphDuration;
@@ -259,7 +319,18 @@ export class LiquidBezelModel {
 
   get neckWidth() {
     if (this.reduceMotion) return 0;
-    return neckWidth(this.displayedProgress, this.configuration.liquid, this.configuration.neckThickness);
+    return neckWidth(Math.max(this.progress.value, 0), this.configuration.liquid, this.configuration.neckThickness);
+  }
+
+  field(x, y) {
+    return fieldAt(
+      x, y,
+      Math.max(this.reduceMotion ? this.fadeShown : this.progress.value, 0),
+      this.pill,
+      this.bezelBulge,
+      this.configuration.liquid,
+      this.configuration.neckThickness,
+    );
   }
 
   get pill() {
@@ -275,6 +346,7 @@ export class LiquidBezelModel {
   }
 
   get progressTarget() {
+    if (this.fingerDown && this.phase === "pressed" && this.displayedProgress < 0.35) return 0;
     if (this.phase === "idle" || this.phase === "retracting") return 0;
     return 1;
   }
@@ -331,6 +403,16 @@ export class LiquidBezelModel {
     const pressTarget = this.fingerDown ? TUNING.pressScale : 1;
     springStep(this.press, pressTarget, frame);
     this.pressScale = this.press.value;
+
+    let bulgeTarget = 0;
+    if (this.fingerDown) bulgeTarget = 1;
+    else if (this.phase === "retracting" || this.phase === "idle") bulgeTarget = 0;
+    else bulgeTarget = Math.max(0, 0.55 * (1 - this.displayedProgress));
+    this.bulge.dampingRatio = (this.phase === "retracting" || (!this.fingerDown && this.phase === "idle"))
+      ? TUNING.retractDamping
+      : 1;
+    springStep(this.bulge, bulgeTarget, frame);
+    this.bezelBulge = this.bulge.value;
 
     if (this.fingerDown) {
       this.holdClock += frame;
@@ -480,13 +562,13 @@ export class LiquidBezelModel {
 export function applyCue(frame, model) {
   switch (frame) {
     case 18: model.pressDown(); break;
-    case 22: model.pressUp(); break;
-    case 108: model.pressDown(); break;
-    case 112: model.pressUp(); break;
-    case 168: model.pressDown(); break;
-    case 172: model.pressUp(); break;
-    case 220: model.pressDown(); break;
-    case 286: model.pressUp(); break;
+    case 28: model.pressUp(); break;
+    case 118: model.pressDown(); break;
+    case 122: model.pressUp(); break;
+    case 188: model.pressDown(); break;
+    case 192: model.pressUp(); break;
+    case 268: model.pressDown(); break;
+    case 348: model.pressUp(); break;
     default: break;
   }
 }
@@ -519,6 +601,7 @@ function body(model) {
     fmt(model.morph),
     fmt(model.islandProgress),
     fmt(model.pressScale),
+    fmt(model.bezelBulge),
     fmt(pill.x),
     fmt(pill.y),
     fmt(pill.scale),
@@ -579,7 +662,7 @@ export function goldenTrace() {
     lines.push(`r ${body(reduced)}`);
   }
 
-  const frames = [...DEMO_STILLS.map((s) => s.frame), 0, 22, 26, 70, 112, 172, 268, 400, REEL.totalFrames - 1];
+  const frames = [...DEMO_STILLS.map((s) => s.frame), 0, 24, 28, 36, 78, 122, 192, 330, 468, REEL.totalFrames - 1];
   const seen = [];
   for (const frame of frames) {
     if (seen.includes(frame)) continue;

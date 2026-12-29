@@ -110,10 +110,14 @@ public struct LiquidBezelActionView<Content: View>: View {
                 .accessibilityHidden(true)
         }
         .frame(width: LiquidBezelTuning.sceneWidth, height: LiquidBezelTuning.sceneHeight, alignment: .topLeading)
+        .scaleEffect(LiquidBezelTuning.cropScale, anchor: .topLeading)
+        .offset(x: -LiquidBezelTuning.cropX * LiquidBezelTuning.cropScale, y: -LiquidBezelTuning.cropY * LiquidBezelTuning.cropScale)
+        .frame(width: LiquidBezelTuning.sceneWidth, height: LiquidBezelTuning.sceneHeight, alignment: .topLeading)
+        .clipped()
     }
 
     @ViewBuilder private var goo: some View {
-        if model.reduceMotion || model.displayedProgress < 0.01 {
+        if model.reduceMotion || (model.displayedProgress < 0.01 && model.bezelBulge < 0.02) {
             EmptyView()
         } else {
             Canvas { context, _ in
@@ -127,10 +131,10 @@ public struct LiquidBezelActionView<Content: View>: View {
         let pose = model.pill
         let morphing = model.phase == .morphing
         return ZStack {
-            if pose.opacity > 0.02 {
+            if model.displayedProgress > 0.28 {
+                let reveal = min(1, max(0, (model.displayedProgress - 0.28) / 0.22))
                 RoundedRectangle(cornerRadius: pose.corner, style: .continuous)
-                    .fill(Color.white)
-                    .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+                    .fill(model.neckWidth <= 0.4 ? Color.white : Color.white.opacity(0.001))
                     .frame(width: pose.width, height: pose.height)
                     .overlay {
                         pillLabels(morphing: morphing)
@@ -141,8 +145,11 @@ public struct LiquidBezelActionView<Content: View>: View {
                         }
                     }
                     .scaleEffect(pose.scale, anchor: UnitPoint(x: pose.anchorX, y: pose.anchorY))
-                    .opacity(pose.opacity)
+                    .opacity(reveal)
                     .position(x: pose.x + pose.width / 2, y: pose.y + pose.height / 2)
+                    .mask(alignment: .leading) {
+                        Rectangle().padding(.leading, LiquidBezelTuning.phoneX)
+                    }
                     .accessibilityHidden(true)
             }
         }
@@ -203,11 +210,10 @@ public struct LiquidBezelActionView<Content: View>: View {
     }
 
     private func holdRing(_ pose: LiquidBezelPillPose) -> some View {
-        RoundedRectangle(cornerRadius: pose.corner + 4, style: .continuous)
+        Capsule()
             .trim(from: 0, to: model.holdFill)
             .stroke(rgb(model.mode.tint), style: StrokeStyle(lineWidth: 3, lineCap: .round))
             .padding(-5)
-            .rotationEffect(.degrees(-90))
     }
 
     private var islandGlyph: some View {
@@ -216,6 +222,7 @@ public struct LiquidBezelActionView<Content: View>: View {
         return Image(systemName: glyph.symbol)
             .font(.system(size: LiquidBezelTuning.islandGlyphSize, weight: .semibold))
             .foregroundStyle(rgb(glyph.tint))
+            .shadow(color: rgb(glyph.tint).opacity(0.7 * model.islandProgress), radius: LiquidBezelTuning.islandGlow)
             .opacity(model.islandVisible ? model.islandProgress : 0)
             .scaleEffect(0.94 + 0.06 * model.islandProgress)
             .position(x: center.x, y: center.y)
@@ -268,38 +275,30 @@ public struct LiquidBezelActionView<Content: View>: View {
     }
 
     private func drawGoo(_ context: inout GraphicsContext) {
-        let progress = model.displayedProgress
-        let pose = model.pill
-        guard model.neckWidth > 0.4 else { return }
-        let blobs = LiquidBezelGoo.blobs(progress: progress, pill: pose)
-        var goo = context
-        goo.addFilter(.alphaThreshold(min: 0.52, color: .white))
-        goo.addFilter(.blur(radius: 10 + 6 * configuration.liquid))
-        goo.drawLayer { layer in
-            layer.fill(
-                Path(ellipseIn: CGRect(
-                    x: blobs.button.center.x - blobs.button.radius,
-                    y: blobs.button.center.y - blobs.button.radius,
-                    width: blobs.button.radius * 2,
-                    height: blobs.button.radius * 2
-                )),
-                with: .color(.white)
-            )
-            let neck = model.neckWidth
-            if neck > 0.4 {
-                let neckRect = CGRect(
-                    x: blobs.button.center.x,
-                    y: LiquidBezelTuning.buttonCenter.y - neck / 2,
-                    width: max(4, pose.x - blobs.button.center.x + 8),
-                    height: neck
-                )
-                layer.fill(Path(roundedRect: neckRect, cornerRadius: neck / 2), with: .color(.white))
+        let x0 = LiquidBezelTuning.phoneX - 28
+        let y0 = LiquidBezelTuning.buttonCenter.y - 78
+        let x1 = LiquidBezelTuning.phoneX + LiquidBezelTuning.bezel + LiquidBezelTuning.pillGap + LiquidBezelTuning.pillWidth + 18
+        let y1 = LiquidBezelTuning.buttonCenter.y + 78
+        let step = 2.0
+        let detach = min(1, max(0, (model.displayedProgress - 0.42) / 0.4))
+        var y = y0
+        while y < y1 {
+            var x = x0
+            while x < x1 {
+                let d = model.field(at: Vec2(x, y))
+                if d < 1.1 {
+                    let along = min(1, max(0, (x - LiquidBezelTuning.screenX + 6) / 54))
+                    let white = detach * along
+                    let metal = 0.14 + 0.10 * (1 - along)
+                    let shade = metal + (0.97 - metal) * white
+                    context.fill(
+                        Path(CGRect(x: x, y: y, width: step, height: step)),
+                        with: .color(Color(red: shade, green: shade, blue: min(1, shade + 0.02)).opacity(d < 0 ? 1 : 0.45))
+                    )
+                }
+                x += step
             }
-            layer.fill(
-                Path(roundedRect: CGRect(x: pose.x, y: pose.y, width: pose.width, height: pose.height),
-                     cornerRadius: pose.corner, style: .continuous),
-                with: .color(.white)
-            )
+            y += step
         }
     }
 
@@ -350,7 +349,12 @@ public struct LiquidBezelActionView<Content: View>: View {
     }
 
     private func scenePoint(_ point: CGPoint, scale: CGFloat, originX: CGFloat, originY: CGFloat) -> CGPoint {
-        CGPoint(x: (point.x - originX) / scale, y: (point.y - originY) / scale)
+        let sx = (point.x - originX) / scale
+        let sy = (point.y - originY) / scale
+        return CGPoint(
+            x: sx / LiquidBezelTuning.cropScale + LiquidBezelTuning.cropX,
+            y: sy / LiquidBezelTuning.cropScale + LiquidBezelTuning.cropY
+        )
     }
 
     private func activate() {

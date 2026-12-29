@@ -58,6 +58,84 @@ public enum LiquidBezelGoo {
         neckWidth(progress: progress, liquid: liquid, thickness: 1) <= 0
     }
 
+    /// Polynomial smooth minimum. `k` is the gooey blend radius.
+    public static func smoothMin(_ a: Double, _ b: Double, _ k: Double) -> Double {
+        if !(k > 0) { return min(a, b) }
+        let h = max(k - abs(a - b), 0) / k
+        return min(a, b) - h * h * k * 0.25
+    }
+
+    public static func sdRoundRect(at point: Vec2, x: Double, y: Double, w: Double, h: Double, r: Double) -> Double {
+        let cx = x + w / 2
+        let cy = y + h / 2
+        let qx = abs(point.x - cx) - w / 2 + r
+        let qy = abs(point.y - cy) - h / 2 + r
+        let ox = max(qx, 0)
+        let oy = max(qy, 0)
+        return (ox * ox + oy * oy).squareRoot() + min(max(qx, qy), 0) - r
+    }
+
+    public static func sdCapsule(at point: Vec2, a: Vec2, b: Vec2, radius: Double) -> Double {
+        point.distance(toSegment: a, b) - radius
+    }
+
+    /// One field for the left rail, the press bulge, the neck and the pill.
+    public static func field(
+        at point: Vec2,
+        progress: Double,
+        pill: LiquidBezelPillPose,
+        bulge: Double,
+        liquid: Double,
+        thickness: Double
+    ) -> Double {
+        let p = LiquidBezelMath.clamp01(progress)
+        let b = max(bulge, 0)
+        let railX = LiquidBezelTuning.phoneX + 1
+        let rail = sdRoundRect(
+            at: point,
+            x: railX - 5 - 7 * b,
+            y: LiquidBezelTuning.buttonCenter.y - 46 - 10 * b,
+            w: 14 + 10 * b,
+            h: 92 + 20 * b,
+            r: 7 + 3 * b
+        )
+        let neckR = max(neckWidth(progress: p, liquid: liquid, thickness: thickness) / 2, 0)
+        let button = {
+            let c = LiquidBezelTuning.buttonCenter
+            let dx = point.x - (c.x - 4 * b)
+            let dy = point.y - c.y
+            let reach = neckR > 0.3 ? (15 + 8 * b + 3 * (1 - p)) : (11 + 7 * b)
+            return (dx * dx + dy * dy).squareRoot() - reach
+        }()
+        let neck: Double
+        if neckR > 0.3 {
+            neck = sdCapsule(
+                at: point,
+                a: LiquidBezelTuning.buttonCenter,
+                b: Vec2(pill.x + 8, LiquidBezelTuning.buttonCenter.y),
+                radius: neckR
+            )
+        } else {
+            neck = 1_000
+        }
+        let pillSDF = sdRoundRect(
+            at: point,
+            x: pill.x,
+            y: pill.y,
+            w: pill.width * pill.scale,
+            h: pill.height * pill.scale,
+            r: min(pill.corner, pill.height * pill.scale / 2)
+        )
+        let k = LiquidBezelTuning.sdfBlend + 14 * LiquidBezelMath.clamp01(liquid)
+        var s = smoothMin(rail, button, k)
+        s = smoothMin(s, neck, k)
+        // Before the snap the pill is part of the bezel. After it, the pill is its own body.
+        if neckR > 0.3, p > 0.02 {
+            s = smoothMin(s, pillSDF, k * (0.35 + 0.65 * (1 - min(1, p / max(snapProgress(liquid: liquid), 0.01)))))
+        }
+        return s
+    }
+
     /// Button blob and pill blob used by the metaball field.
     public static func blobs(progress: Double, pill: LiquidBezelPillPose) -> (button: LiquidBezelCircle, pill: LiquidBezelCircle) {
         let p = LiquidBezelMath.clamp01(progress)
@@ -154,14 +232,14 @@ public enum LiquidBezelAnchor {
             )
         }
         let scale = LiquidBezelMath.lerp(LiquidBezelTuning.pillEnterScale, 1, p) * pressScale
-        let travel = LiquidBezelMath.lerp(0, 1, p)
-        let collapsedX = LiquidBezelTuning.buttonCenter.x + 6
-        let x = LiquidBezelMath.lerp(collapsedX, rest.x, travel)
+        // Starts tucked under the bezel edge and slides out horizontally, still on the button's centre line.
+        let collapsedX = LiquidBezelTuning.phoneX - 10
+        let x = LiquidBezelMath.lerp(collapsedX, rest.x, p)
         let height = rest.height
         let y = LiquidBezelTuning.buttonCenter.y - height / 2
         return LiquidBezelPillPose(
             x: x, y: y, width: rest.width, height: height,
-            corner: corner, scale: scale, opacity: LiquidBezelMath.easeOut(min(1, p * 1.35)),
+            corner: corner, scale: scale, opacity: p > 0.01 ? 1 : 0,
             anchorX: 0, anchorY: 0.5
         )
     }

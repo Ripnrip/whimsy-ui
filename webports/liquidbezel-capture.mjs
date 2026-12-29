@@ -45,11 +45,20 @@ const frames = Math.round(duration * fps);
 const dir = "/tmp/liquidbezel-frames";
 mkdirSync(dir, { recursive: true });
 
-for (let i = 0; i < frames; i += 1) {
-  const t = i / fps;
-  await page.evaluate((time) => window.renderAt(time), t);
+let written = 0;
+async function grab(time) {
+  await page.evaluate((t) => window.renderAt(t), time);
   const canvas = await page.$("#stage");
-  await canvas.screenshot({ path: `${dir}/frame_${String(i).padStart(4, "0")}.png` });
+  await canvas.screenshot({ path: `${dir}/frame_${String(written).padStart(4, "0")}.png` });
+  written += 1;
+}
+
+for (let i = 0; i < frames; i += 1) {
+  await grab(i / fps);
+}
+// Slow-motion replay of the first stretch, half speed.
+for (let i = 0; i < 48; i += 1) {
+  await grab(0.30 + (i / 48) * 0.70);
 }
 
 const gif = join(root, "docs/liquidbezel.gif");

@@ -35,11 +35,13 @@ public struct LiquidBezelModel: Equatable, Sendable {
     public private(set) var morph: Double
     public private(set) var islandProgress: Double
     public private(set) var pressScale: Double
+    public private(set) var bezelBulge: Double
     public private(set) var fingerDown: Bool
 
     private var progress: WhimsySpring
     private var island: WhimsySpring
     private var press: WhimsySpring
+    private var bulge: WhimsySpring
     private var idleClock: Double
     private var holdClock: Double
     private var morphClock: Double
@@ -69,6 +71,7 @@ public struct LiquidBezelModel: Equatable, Sendable {
         self.morph = 1
         self.islandProgress = 0
         self.pressScale = 1
+        self.bezelBulge = 0
         self.fingerDown = false
         let kPop = LiquidBezelTuning.stiffness(response: config.popResponse)
         progress = WhimsySpring(value: 0, velocity: 0, stiffness: kPop, dampingRatio: config.popDamping)
@@ -80,6 +83,11 @@ public struct LiquidBezelModel: Equatable, Sendable {
         press = WhimsySpring(
             value: 1, velocity: 0,
             stiffness: LiquidBezelTuning.stiffness(response: 0.22),
+            dampingRatio: 1
+        )
+        bulge = WhimsySpring(
+            value: 0, velocity: 0,
+            stiffness: LiquidBezelTuning.stiffness(response: 0.28),
             dampingRatio: 1
         )
         idleClock = 0
@@ -108,7 +116,18 @@ public struct LiquidBezelModel: Equatable, Sendable {
     public var neckWidth: Double {
         if reduceMotion { return 0 }
         return LiquidBezelGoo.neckWidth(
-            progress: displayedProgress,
+            progress: max(progress.value, 0),
+            liquid: configuration.liquid,
+            thickness: configuration.neckThickness
+        )
+    }
+
+    public func field(at point: Vec2) -> Double {
+        LiquidBezelGoo.field(
+            at: point,
+            progress: max(reduceMotion ? fadeShown : progress.value, 0),
+            pill: pill,
+            bulge: bezelBulge,
             liquid: configuration.liquid,
             thickness: configuration.neckThickness
         )
@@ -158,6 +177,8 @@ public struct LiquidBezelModel: Equatable, Sendable {
     }
 
     private var progressTarget: Double {
+        // Press-down only bulges the bezel. The pill is pulled out on release.
+        if fingerDown && phase == .pressed && displayedProgress < 0.35 { return 0 }
         switch phase {
         case .idle, .retracting: return 0
         case .pressed, .popping, .open, .morphing, .holding: return 1
@@ -271,6 +292,20 @@ public struct LiquidBezelModel: Equatable, Sendable {
         let pressTarget = fingerDown ? LiquidBezelTuning.pressScale : 1
         press.step(toward: pressTarget, dt: frame)
         pressScale = press.value
+
+        let bulgeTarget: Double
+        if fingerDown {
+            bulgeTarget = 1
+        } else if phase == .retracting || phase == .idle {
+            bulgeTarget = 0
+        } else {
+            bulgeTarget = max(0, 0.55 * (1 - displayedProgress))
+        }
+        bulge.dampingRatio = (phase == .retracting || (!fingerDown && phase == .idle))
+            ? LiquidBezelTuning.retractDamping
+            : 1
+        bulge.step(toward: bulgeTarget, dt: frame)
+        bezelBulge = bulge.value
 
         if fingerDown {
             holdClock += frame
@@ -429,7 +464,7 @@ public struct LiquidBezelModel: Equatable, Sendable {
 /// Scripted reel the canvas port plays, and the stills it freezes.
 public enum LiquidBezelReel {
     public static let dt = 1.0 / 60.0
-    public static let totalFrames = 540
+    public static let totalFrames = 640
     public static var duration: Double { Double(totalFrames) * dt }
 
     public struct Still: Equatable, Sendable {
@@ -441,16 +476,17 @@ public enum LiquidBezelReel {
         }
     }
 
-    /// idle, mid-stretch, Silent, Flashlight, Focus, hold ring, retract, settings.
+    /// idle, press-down, mid-stretch, Silent, Flashlight, Focus, hold, retract, settings.
     public static let stills: [Still] = [
         Still("idle", 8),
-        Still("mid-stretch", 26),
-        Still("silent", 70),
-        Still("flashlight", 130),
-        Still("focus", 190),
-        Still("hold", 268),
-        Still("retract", 400),
-        Still("settings", 500),
+        Still("press-down", 24),
+        Still("mid-stretch", 36),
+        Still("silent", 78),
+        Still("flashlight", 150),
+        Still("focus", 220),
+        Still("hold", 330),
+        Still("retract", 468),
+        Still("settings", 600),
     ]
 
     public static func model(atFrame frame: Int, reduceMotion: Bool = false) -> LiquidBezelModel {
@@ -468,19 +504,19 @@ public enum LiquidBezelReel {
         switch frame {
         case 18:
             _ = model.pressDown()
-        case 22:
+        case 28:
             _ = model.pressUp()
-        case 108:
+        case 118:
             _ = model.pressDown()
-        case 112:
+        case 122:
             _ = model.pressUp()
-        case 168:
+        case 188:
             _ = model.pressDown()
-        case 172:
+        case 192:
             _ = model.pressUp()
-        case 220:
+        case 268:
             _ = model.pressDown()
-        case 286:
+        case 348:
             _ = model.pressUp()
         default:
             break

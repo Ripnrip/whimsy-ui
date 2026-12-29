@@ -16,8 +16,9 @@ The values live on `LiquidBezelTuning` and `LiquidBezelConfiguration`, and are c
 
 - Canvas 390 × 844. Phone at (52, 86), 286 × 620, corner 52, bezel 12. Action Button centre (53.5, 254).
 - Liquid viscosity default 0.55. Neck thickness default 16. Pill 176 × 54, corner 22. Enter scale 0.94, anchored on the leading edge.
-- Pop spring response 0.4, damping 1.0. Retract response 0.32, damping 1.0. Stiffness is (2π / response)².
-- Hold arms at 0.38 s, fills linearly over 0.85 s, and releases an unfinished hold over 0.12 s. Idle timeout 1.8 s. Press scale 0.97. Hysteresis 10 pt.
+- Pop spring response 0.4, damping 1.0. Retract response 0.32, damping 0.8, so the bezel bulge relaxes with a small overshoot. Stiffness is (2π / response)².
+- Hold arms at 0.38 s, fills linearly over 1.2 s, and releases an unfinished hold over 0.16 s. Idle timeout 1.8 s. Press scale 0.97. Hysteresis 10 pt.
+- The bezel rail, the press bulge, the neck and the pill are one smooth-min SDF. The pill starts under the bezel edge and slides out on the button's centre line.
 - Neck snap progress is 0.58 + 0.26 × liquid. Width is thickness × (1 − t) ^ (0.42 + 0.70 × liquid), and 0 at snap.
 - Reduce Motion fades opacity and scale 0.97 over 0.18 s, with no goo.
 

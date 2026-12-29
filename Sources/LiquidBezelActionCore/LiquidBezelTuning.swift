@@ -17,9 +17,9 @@ public enum LiquidBezelTuning {
     /// SwiftUI `.spring(response:dampingFraction:)`. Critically damped: a tap carries no momentum.
     public static let popResponse = 0.40
     public static let popDamping = 1.0
-    /// Exits run slightly faster than entrances.
+    /// Exits run slightly faster than entrances. Retract carries momentum, so damping 0.8.
     public static let retractResponse = 0.32
-    public static let retractDamping = 1.0
+    public static let retractDamping = 0.8
     public static let minResponse = 0.18
     public static let maxResponse = 0.80
     public static let minDamping = 0.70
@@ -36,9 +36,9 @@ public enum LiquidBezelTuning {
 
     /// Hold arms after this, then the ring fills linearly. Slow where the user is deciding.
     public static let holdArm = 0.38
-    public static let holdFillDuration = 0.85
+    public static let holdFillDuration = 1.20
     /// Release of an unfinished hold. Fast where the system responds.
-    public static let holdReleaseDuration = 0.12
+    public static let holdReleaseDuration = 0.16
 
     public static let morphDuration = 0.22
     public static let morphBlur = 2.0
@@ -68,14 +68,20 @@ public enum LiquidBezelTuning {
 
     public static let pillWidth = 176.0
     public static let pillHeight = 54.0
-    public static let pillGap = 14.0
+    public static let pillGap = 28.0
     /// Enter scale. Never 0.
     public static let pillEnterScale = 0.94
 
     public static let buttonRadius = 16.0
     public static let pillBlobRadius = 22.0
 
-    public static let islandGlyphSize = 14.0
+    public static let islandGlyphSize = 18.0
+    public static let islandGlow = 10.0
+    /// Stage crop. The left rail and the island fill the 390 pt frame.
+    public static let cropScale = 1.58
+    public static let cropX = 22.0
+    public static let cropY = 52.0
+    public static let sdfBlend = 16.0
     public static let islandEnterResponse = 0.36
     public static let islandEnterDamping = 1.0
 

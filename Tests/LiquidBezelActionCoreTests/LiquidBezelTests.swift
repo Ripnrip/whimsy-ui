@@ -167,7 +167,9 @@ extension LiquidBezelModel {
         #expect(abs(origin.x - open.x) < 0.001)
         #expect(abs(origin.y - (open.y + open.height / 2)) < 0.001)
         #expect(open.x > hidden.x)
-        #expect(LiquidBezelAnchor.origin(of: hidden).x < LiquidBezelTuning.phoneX + 20)
+        #expect(hidden.x < LiquidBezelTuning.phoneX)
+        #expect(abs(hidden.center.y - LiquidBezelTuning.buttonCenter.y) < 0.001)
+        #expect(hidden.opacity == 0 || hidden.opacity == 1)
     }
 
     @Test func reduceMotionUsesOpacityAndScaleWithoutGoo() {
@@ -234,7 +236,7 @@ extension LiquidBezelModel {
             popResponse: 0.4,
             popDamping: 1,
             retractResponse: 0.32,
-            retractDamping: 1,
+            retractDamping: 0.8,
             idleTimeout: 1.8,
             hapticsEnabled: false,
             bezelTone: .natural,
@@ -249,16 +251,23 @@ extension LiquidBezelModel {
     }
 
     @Test func sameInputsReplayTheSamePose() {
-        let a = LiquidBezelReel.model(atFrame: 70)
-        let b = LiquidBezelReel.model(atFrame: 70)
+        let a = LiquidBezelReel.model(atFrame: 78)
+        let b = LiquidBezelReel.model(atFrame: 78)
         #expect(a == b)
         #expect(a.mode.id == "silent")
-        let stretch = LiquidBezelReel.model(atFrame: 26)
+        let stretch = LiquidBezelReel.model(atFrame: 36)
         #expect(stretch.neckWidth > 0)
         #expect(stretch.displayedProgress > 0.05)
         #expect(stretch.displayedProgress < LiquidBezelGoo.snapProgress(liquid: 0.55))
-        let focus = LiquidBezelReel.model(atFrame: 190)
+        let neckPoint = Vec2(
+            (LiquidBezelTuning.buttonCenter.x + stretch.pill.x) / 2,
+            LiquidBezelTuning.buttonCenter.y
+        )
+        #expect(stretch.field(at: neckPoint) < 0)
+        let focus = LiquidBezelReel.model(atFrame: 220)
         #expect(focus.mode.id == "focus")
+        let press = LiquidBezelReel.model(atFrame: 24)
+        #expect(press.bezelBulge > 0.2)
     }
 
     @Test func accessibilityCopyNamesTheMode() {
