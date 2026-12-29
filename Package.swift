@@ -138,6 +138,8 @@ let package = Package(
         .library(name: "HatchlingThemeMorphCore", targets: ["HatchlingThemeMorphCore"]),
         .library(name: "CraneDropHero", targets: ["CraneDropHero"]),
         .library(name: "CraneDropCore", targets: ["CraneDropCore"]),
+        .library(name: "LiquidBezelAction", targets: ["LiquidBezelAction"]),
+        .library(name: "LiquidBezelActionCore", targets: ["LiquidBezelActionCore"]),
         // A demo gallery listing every component.
         .library(name: "WhimsyGallery", targets: ["WhimsyGallery"]),
     ],
@@ -334,6 +336,9 @@ let package = Package(
         .target(name: "CraneDropHero", dependencies: ["CraneDropCore"],
                 exclude: metalExclude, resources: metalResources),
 
+        .target(name: "LiquidBezelActionCore", dependencies: ["WhimsyCore"]),
+        .target(name: "LiquidBezelAction", dependencies: ["LiquidBezelActionCore"]),
+
         .target(name: "WhimsyGallery", dependencies: [
             "PopTherapy", "MagneticBeadSlider", "EraserDelete", "ShutterReveal", "AliveEyes", "ScatterRegroup", "SolarFlareLike", "FlyingButton",
             "GrainyRingGallery", "LiquidMetalCompass", "SweaterRail", "FontCollection", "FollowBlobHero", "MoonPhaseScrubber", "ClothPoster", "TiltPhotoGrid", "ScrollSpinWatch", "BoutiqueBurst", "PeelableSticker", "FrostCard", "HoloFoilCard", "OilPaintRestore", "WiggleMatchSearch", "PourOpenMenu", "OctoDoneChecklist", "AsciiNowPlaying", "DogEarPeelCard", "ColorFigureGumball", "ChannelFlipCard", "ContourInkLoader", "ShelfPull", "StarJar", "HoldToFanDock", "TiltScatterRestore", "NeighborBouncePicker", "RubberBandCardHand",             "CrumpleToDelete", "RippleToHide", "VelocityGlyphScatter", "PinataReward", "CardToPillGlassMorph", "OnAirLampToggle", "ReededGlassSyncHero", "GlassDropPourMenu", "RotaryDialPasscode", "GrainBloomPlaceholder",
@@ -349,6 +354,7 @@ let package = Package(
             "MonolineLoader",
             "HatchlingThemeMorph",
             "CraneDropHero",
+            "LiquidBezelAction",
         ]),
 
         .testTarget(name: "WhimsyCoreTests", dependencies: ["WhimsyCore"]),
@@ -424,6 +430,8 @@ let package = Package(
         .testTarget(name: "HatchlingCoreTests", dependencies: ["HatchlingThemeMorphCore"],
                     exclude: ["Fixtures"]),
         .testTarget(name: "CraneDropCoreTests", dependencies: ["CraneDropCore"],
+                    exclude: ["Fixtures"]),
+        .testTarget(name: "LiquidBezelActionCoreTests", dependencies: ["LiquidBezelActionCore"],
                     exclude: ["Fixtures"]),
     ]
 )
