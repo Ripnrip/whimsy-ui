@@ -66,7 +66,7 @@ Fifty-nine small, tactile SwiftUI components, each with a pure-Swift, unit-teste
 
 iOS 17+ / macOS 14+, Swift tools 6.0 (Swift 6 language mode).
 
-> **Honest status:** every core target builds, and all 1846 tests pass on Linux (Swift 6.4.2).
+> **Honest status:** every core target builds, and all 1849 tests pass on Linux (Swift 6.4.2).
 > The SwiftUI targets have **not yet been compiled or run on an Apple platform**. On Linux
 > they compile to empty modules (`#if canImport(SwiftUI)`). They were checked with
 > sourcekit-lsp (0 diagnostics), `swiftc -parse` and careful API review, but expect
@@ -1816,7 +1816,7 @@ LiquidPillarsShowcase()
 - **Reduce Motion:** `breathe` keeps a slow specular shimmer. `still` holds the field. New ripples are skipped while still.
 - **VoiceOver:** the stage reads "Liquid metal pillars, Mercury palette, 7 pillars" with the hint "Double-tap to send a ripple." Settings controls are labelled. The ambient glow is hidden.
 - **Web port:** `webports/liquidpillars.html` draws the same scene at 390×844, and `webports/liquidpillars-core.mjs` repeats the core. `webports/liquidpillars-parity.mjs` checks the golden trace. The GIF and `docs/liquidpillars-stills.png` are frames of that canvas port, not a device recording.
-- **Not compiled on Apple platforms here:** the SwiftUI code and `Resources/LiquidPillars.metal` were only parsed on Linux. That is not an Xcode build. Linux builds the view target as an empty module and skips the Metal file. The sheen is a `.colorEffect` when it can load, with the Canvas field as the fallback. This needs an Xcode build and a device check.
+- **Not compiled on Apple platforms here:** the SwiftUI code and `Resources/LiquidPillars.metal` were only parsed on Linux. That is not an Xcode build. Linux builds the view target as an empty module and skips the Metal file. The field is a `.colorEffect` when it can load, with a Canvas grid as the fallback. This needs an Xcode build and a device check.
 
 ---
 

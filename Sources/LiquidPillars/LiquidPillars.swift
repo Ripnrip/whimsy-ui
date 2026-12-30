@@ -114,17 +114,21 @@ public struct LiquidPillarsView: View {
     private func pillar(_ frame: LiquidPillarFrame, config: LiquidPillarsConfiguration) -> some View {
         let shape = pillarShape(frame)
         return ZStack {
-            Canvas { context, size in
-                drawField(&context, size: size, frame: frame, config: config)
+            if metalEnabled {
+                Rectangle()
+                    .fill(Color.white)
+                    .modifier(LiquidPillarsFieldShader(
+                        enabled: true,
+                        frame: frame,
+                        time: model.fieldTime,
+                        config: config,
+                        ripples: model.field.ripples
+                    ))
+            } else {
+                Canvas { context, size in
+                    drawField(&context, size: size, frame: frame, config: config)
+                }
             }
-            .modifier(LiquidPillarsSheenShader(
-                enabled: metalEnabled,
-                width: frame.width,
-                height: frame.height,
-                time: model.fieldTime,
-                sharpness: config.specularSharpness,
-                ripple: min(1, Double(model.field.ripples.count) / 4)
-            ))
             shape
                 .stroke(rimColor(config).opacity(0.92), lineWidth: LiquidPillarsTuning.hairline)
         }
@@ -174,19 +178,42 @@ public struct LiquidPillarsView: View {
         config: LiquidPillarsConfiguration
     ) {
         let cell = LiquidPillarsTuning.cellSize
-        var y = 0.0
-        while y < size.height {
-            var x = 0.0
-            while x < size.width {
-                let sample = model.sample(x: frame.x + x + cell * 0.5, y: frame.y + y + cell * 0.5)
-                let rect = CGRect(x: x, y: y, width: cell + 0.4, height: cell + 0.4)
+        let cols = max(Int(ceil(size.width / cell)), 1)
+        let rows = max(Int(ceil(size.height / cell)), 1)
+        let time = model.fieldTime
+        let ripples = model.field.ripples
+        var heights = Array(repeating: 0.0, count: (cols + 2) * (rows + 2))
+        for row in 0..<(rows + 2) {
+            for col in 0..<(cols + 2) {
+                let x = frame.x + (Double(col) - 0.5) * cell
+                let y = frame.y + (Double(row) - 0.5) * cell
+                heights[row * (cols + 2) + col] = LiquidPillarsMath.height(
+                    x: x, y: y, time: time, ripples: ripples, config: config
+                )
+            }
+        }
+        for row in 0..<rows {
+            for col in 0..<cols {
+                let index = (row + 1) * (cols + 2) + (col + 1)
+                let sample = LiquidPillarsMath.shade(
+                    height: heights[index],
+                    left: heights[index - 1],
+                    right: heights[index + 1],
+                    down: heights[index - (cols + 2)],
+                    up: heights[index + (cols + 2)],
+                    config: config
+                )
+                let rect = CGRect(
+                    x: Double(col) * cell,
+                    y: Double(row) * cell,
+                    width: cell + 0.4,
+                    height: cell + 0.4
+                )
                 context.fill(
                     Path(rect),
                     with: .color(Color(red: sample.red, green: sample.green, blue: sample.blue))
                 )
-                x += cell
             }
-            y += cell
         }
     }
 
@@ -430,13 +457,12 @@ private struct LiquidPillarsHaptic: ViewModifier {
     }
 }
 
-private struct LiquidPillarsSheenShader: ViewModifier {
+private struct LiquidPillarsFieldShader: ViewModifier {
     var enabled: Bool
-    var width: Double
-    var height: Double
+    var frame: LiquidPillarFrame
     var time: Double
-    var sharpness: Double
-    var ripple: Double
+    var config: LiquidPillarsConfiguration
+    var ripples: [LiquidRipple]
 
     func body(content: Content) -> some View {
         if enabled {
@@ -450,15 +476,40 @@ private struct LiquidPillarsSheenShader: ViewModifier {
     private func shaded(_ content: Content) -> some View {
         if #available(iOS 17.0, macOS 14.0, *) {
             content.colorEffect(
-                ShaderLibrary.bundle(.module).liquidPillarsSheen(
-                    .float2(Float(width), Float(height)),
+                ShaderLibrary.bundle(.module).liquidPillarsField(
+                    .float2(Float(frame.width), Float(frame.height)),
+                    .float2(Float(frame.x), Float(frame.y)),
                     .float(Float(time)),
-                    .float(Float(sharpness)),
-                    .float(Float(ripple))
+                    .float(Float(config.waveSpeed)),
+                    .float(Float(config.viscosity)),
+                    .float(Float(config.specularSharpness)),
+                    .float(Float(config.iridescence)),
+                    .float(Float(config.rippleStrength)),
+                    .float(Float(paletteIndex(config.palette))),
+                    .float4(ripplePack(0)),
+                    .float4(ripplePack(1)),
+                    .float4(ripplePack(2))
                 )
             )
         } else {
             content
+        }
+    }
+
+    private func ripplePack(_ index: Int) -> (Float, Float, Float, Float) {
+        guard index < ripples.count else { return (0, 0, -1, 0) }
+        let ripple = ripples[ripples.count - 1 - index]
+        return (Float(ripple.x), Float(ripple.y), Float(ripple.birth), Float(ripple.amplitude))
+    }
+
+    private func paletteIndex(_ palette: LiquidPillarsPalette) -> Int {
+        switch palette {
+        case .mercury: 0
+        case .chromeGold: 1
+        case .obsidianViolet: 2
+        case .cobaltSilk: 3
+        case .thermal: 4
+        case .pearl: 5
         }
     }
 }

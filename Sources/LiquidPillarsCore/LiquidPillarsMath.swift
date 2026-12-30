@@ -117,6 +117,21 @@ public enum LiquidPillarsMath {
         let hR = height(x: x + eps, y: y, time: time, ripples: ripples, config: cfg)
         let hD = height(x: x, y: y - eps, time: time, ripples: ripples, config: cfg)
         let hU = height(x: x, y: y + eps, time: time, ripples: ripples, config: cfg)
+        return shade(height: h, left: hL, right: hR, down: hD, up: hU, config: cfg)
+    }
+
+    /// Colour a sample from a height and its four neighbours. Canvas uses this
+    /// after one height evaluation per grid point, so a frame does not resample
+    /// the field five times per cell.
+    public static func shade(
+        height h: Double,
+        left hL: Double,
+        right hR: Double,
+        down hD: Double,
+        up hU: Double,
+        config: LiquidPillarsConfiguration
+    ) -> LiquidFieldSample {
+        let cfg = config.clamped()
         let scale = LiquidPillarsTuning.heightScale
         var nx = (hL - hR) * scale
         var ny = (hD - hU) * scale

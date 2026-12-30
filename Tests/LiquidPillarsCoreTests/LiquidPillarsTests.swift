@@ -295,6 +295,50 @@ import Testing
         #expect(style.palette == .cobaltSilk)
     }
 
+    @Test func breatheRipplesShareTheSamplingClock() {
+        var model = LiquidPillarsModel(reduceMotion: true)
+        for _ in 0..<240 {
+            _ = model.step(1.0 / 60.0)
+        }
+        model.injectRipple(x: 120, y: 400)
+        #expect(model.field.ripples.count == 1)
+        #expect(abs(model.field.ripples[0].birth - model.fieldTime) < 1e-9)
+        for _ in 0..<30 {
+            _ = model.step(1.0 / 60.0)
+        }
+        #expect(model.field.ripples.count == 1)
+        #expect(model.field.ripples[0].birth < model.fieldTime)
+    }
+
+    @Test func stillModeClearsRipplesAndCanPause() {
+        var model = LiquidPillarsModel()
+        model.injectRipple(x: 100, y: 380)
+        #expect(!model.field.ripples.isEmpty)
+        var still = LiquidPillarsConfiguration.default
+        still.reducedMotion = .still
+        model.apply(still)
+        model.setReduceMotion(true)
+        #expect(model.field.ripples.isEmpty)
+        for _ in 0..<20 {
+            _ = model.step(1.0 / 60.0)
+        }
+        #expect(model.field.ripples.isEmpty)
+        #expect(!model.needsClock)
+    }
+
+    @Test func resetRealignsTheRippleClock() {
+        var model = LiquidPillarsModel()
+        for _ in 0..<90 {
+            _ = model.step(1.0 / 60.0)
+        }
+        model.injectRipple(x: 80, y: 360)
+        model.reset()
+        #expect(model.field.ripples.isEmpty)
+        #expect(model.fieldTime == 0)
+        model.injectRipple(x: 80, y: 360)
+        #expect(model.field.ripples[0].birth == 0)
+    }
+
     @Test func sineMatchesTheSharedPolynomial() {
         #expect(abs(LiquidPillarsMath.sin(0)) < 1e-12)
         #expect(abs(LiquidPillarsMath.sin(LiquidPillarsMath.halfPi) - 1) < 1e-12)

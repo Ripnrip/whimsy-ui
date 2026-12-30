@@ -36,17 +36,8 @@ public struct LiquidPillarsModel: Equatable, Sendable {
         return cfg.clamped()
     }
 
-    public var fieldTime: Double {
-        if reduceMotion {
-            switch config.reducedMotion {
-            case .still:
-                return LiquidPillarsTuning.stillTime
-            case .breathe:
-                return elapsed * LiquidPillarsTuning.breatheScale
-            }
-        }
-        return elapsed
-    }
+    /// Ripple birth, sampling, and pruning share this clock.
+    public var fieldTime: Double { field.time }
 
     public var needsClock: Bool {
         if reduceMotion && config.reducedMotion == .still && field.ripples.isEmpty {
@@ -61,11 +52,13 @@ public struct LiquidPillarsModel: Equatable, Sendable {
 
     public mutating func setReduceMotion(_ on: Bool) {
         reduceMotion = on
+        retireStillRipplesIfNeeded()
     }
 
     public mutating func apply(_ next: LiquidPillarsConfiguration) {
         let cfg = next.clamped()
         config = cfg
+        retireStillRipplesIfNeeded()
         speed.setTarget(cfg.waveSpeed)
         viscosity.setTarget(cfg.viscosity)
         specular.setTarget(cfg.specularSharpness)
@@ -80,7 +73,7 @@ public struct LiquidPillarsModel: Equatable, Sendable {
 
     public mutating func injectRipple(x: Double, y: Double, amplitude: Double = LiquidPillarsTuning.rippleImpulse) {
         if reduceMotion && config.reducedMotion == .still { return }
-        field.inject(x: x, y: y, amplitude: amplitude, at: fieldTime)
+        field.inject(x: x, y: y, amplitude: amplitude, at: field.time)
     }
 
     public mutating func sendRipple(in size: Vec2 = Vec2(LiquidPillarsTuning.sceneWidth, LiquidPillarsTuning.sceneHeight)) {
@@ -99,12 +92,19 @@ public struct LiquidPillarsModel: Equatable, Sendable {
         specular.step(dt: h)
         iridescence.step(dt: h)
         rippleStrength.step(dt: h)
-        if !(reduceMotion && config.reducedMotion == .still) {
-            field.step(dt: h, viscosity: viscosity.value)
+        if reduceMotion && config.reducedMotion == .still {
+            field = RippleField(time: field.time)
         } else {
-            field.prune(viscosity: viscosity.value)
+            let clock = reduceMotion ? h * LiquidPillarsTuning.breatheScale : h
+            field.step(dt: clock, viscosity: viscosity.value)
         }
         return true
+    }
+
+    private mutating func retireStillRipplesIfNeeded() {
+        if reduceMotion && config.reducedMotion == .still {
+            field = RippleField(time: field.time)
+        }
     }
 
     public func sample(x: Double, y: Double) -> LiquidFieldSample {
@@ -140,7 +140,7 @@ public struct LiquidPillarsModel: Equatable, Sendable {
 
     public mutating func reset() {
         apply(.default)
-        field = RippleField(time: field.time)
+        field = RippleField()
         elapsed = 0
         speed.snap(to: LiquidPillarsTuning.defaultWaveSpeed)
         viscosity.snap(to: LiquidPillarsTuning.defaultViscosity)
