@@ -38,6 +38,7 @@ public extension View {
 public struct PopUpCardView<Content: View>: View {
     private let configuration: PopUpCardConfiguration
     private let content: Content?
+    private let command: Binding<PopUpCardCommand?>?
 
     @Environment(\.popUpCardStyle) private var environmentStyle
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -49,6 +50,7 @@ public struct PopUpCardView<Content: View>: View {
     public init(configuration: PopUpCardConfiguration = .standard) where Content == EmptyView {
         self.configuration = configuration
         self.content = nil
+        self.command = nil
         _model = State(initialValue: PopUpCardModel(configuration: configuration))
     }
 
@@ -60,6 +62,7 @@ public struct PopUpCardView<Content: View>: View {
         let configuration = PopUpCardConfiguration(recipient: recipient, message: message, preset: preset)
         self.configuration = configuration
         self.content = nil
+        self.command = nil
         _model = State(initialValue: PopUpCardModel(configuration: configuration))
     }
 
@@ -67,6 +70,15 @@ public struct PopUpCardView<Content: View>: View {
     public init(configuration: PopUpCardConfiguration = .standard, @ViewBuilder content: () -> Content) {
         self.configuration = configuration
         self.content = content()
+        self.command = nil
+        _model = State(initialValue: PopUpCardModel(configuration: configuration))
+    }
+
+    /// `command` lets a settings panel open, close or reset this card without recreating it.
+    public init(configuration: PopUpCardConfiguration, command: Binding<PopUpCardCommand?>) where Content == EmptyView {
+        self.configuration = configuration
+        self.content = nil
+        self.command = command
         _model = State(initialValue: PopUpCardModel(configuration: configuration))
     }
 
@@ -92,11 +104,25 @@ public struct PopUpCardView<Content: View>: View {
         }
         .onChange(of: configuration) { _, next in
             model.apply(appliedConfiguration(next.style))
+            model.setReduceMotion(resolvedReduceMotion(mergedStyle))
+        }
+        .onChange(of: environmentStyle) { _, _ in
+            model.setReduceMotion(resolvedReduceMotion(mergedStyle))
         }
         .onChange(of: systemReduceMotion) { _, _ in
             model.setReduceMotion(resolvedReduceMotion(mergedStyle))
         }
-        .accessibilityElement(children: .ignore)
+        .onChange(of: command?.wrappedValue) { _, next in
+            guard let next else { return }
+            switch next {
+            case .open: model.open()
+            case .close: model.close()
+            case .reset: model.reset()
+            }
+            command?.wrappedValue = nil
+            hapticTick += 1
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(model.isOpen ? model.configuration.writtenMessage : "Closed")
         .accessibilityAddTraits(.isButton)
@@ -190,13 +216,19 @@ public struct PopUpCardView<Content: View>: View {
                 snow(style: style)
                 message(style: style)
             }
+            if let content, angle > 2.4 {
+                content
+                    .frame(width: 120, height: 80)
+                    .offset(x: -70, y: -10)
+            }
             page(front: true, angle: angle, style: style)
                 .rotation3DEffect(
-                    .radians(reduce ? 0 : angle),
+                    .radians(angle),
                     axis: (x: 0, y: 1, z: 0),
                     anchor: .leading,
                     perspective: 0.62
                 )
+                .opacity(reduce && angle > 2.4 ? 0 : 1)
             if model.isClosed {
                 Text(model.configuration.coverTitle)
                     .font(.system(size: 22, weight: .semibold, design: .serif))
@@ -238,7 +270,11 @@ public struct PopUpCardView<Content: View>: View {
                 x: pose.shadowOffset.x * 0.15,
                 y: pose.shadowOffset.y * 0.2
             )
-            .offset(y: -CGFloat(pose.corners.map(\.z).max() ?? 0) * 0.15)
+            .offset(
+                x: pose.id == "sleigh" ? CGFloat(model.sleigh.x - 28) : 0,
+                y: -CGFloat(pose.corners.map(\.z).max() ?? 0) * 0.15
+                    + (pose.id == "sleigh" ? CGFloat(model.wobble) * 8 : 0)
+            )
             .accessibilityHidden(true)
     }
 
@@ -469,24 +505,30 @@ public struct PopUpCardSettingsPanel: View {
 }
 
 /// The card and its settings, for the gallery.
+/// Open, close or reset, sent from `PopUpCardShowcase` to the card already on screen.
+public enum PopUpCardCommand: Equatable, Sendable {
+    case open
+    case close
+    case reset
+}
+
 public struct PopUpCardShowcase: View {
     @State private var configuration = PopUpCardConfiguration.standard
-    @State private var token = 0
+    @State private var command: PopUpCardCommand?
 
     public init() {}
 
     public var body: some View {
         VStack(spacing: 0) {
-            PopUpCardView(configuration: configuration)
+            PopUpCardView(configuration: configuration, command: $command)
                 .popUpCardStyle(configuration.style)
-                .id(token)
             PopUpCardSettingsPanel(
                 configuration: $configuration,
-                onOpen: { token += 1 },
-                onClose: { token += 1 },
+                onOpen: { command = .open },
+                onClose: { command = .close },
                 onReset: {
                     configuration = .standard
-                    token += 1
+                    command = .reset
                 }
             )
             .frame(maxHeight: 280)
