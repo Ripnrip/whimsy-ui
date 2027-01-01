@@ -92,6 +92,9 @@ public struct SnowfallLayer: View {
                 reduceMotion: reduce
             )
         }
+        .onChange(of: style) { _, newStyle in
+            field.apply(configuration: newStyle, reduceMotion: newStyle.reducesMotion(system: systemReduce))
+        }
     }
 }
 
@@ -300,6 +303,16 @@ public struct OrnamentToggle: View {
         .accessibilityAddTraits(.isToggle)
         .accessibilityAction { isOn.toggle() }
         .modifier(YuletideHaptic(enabled: style.hapticsEnabled, tick: tick))
+        .onAppear { syncOrnament(reduce: reduce) }
+        .onChange(of: isOn) { _, _ in syncOrnament(reduce: reduce) }
+        .onChange(of: reduce) { _, on in syncOrnament(reduce: on) }
+    }
+
+    private func syncOrnament(reduce: Bool) {
+        ornament.setReduceMotion(reduce)
+        if ornament.isOn != isOn {
+            ornament.toggle()
+        }
     }
 
     private func draw(_ context: inout GraphicsContext, size: CGSize) {
@@ -341,6 +354,7 @@ public struct GiftUnwrap<Reveal: View>: View {
     @State private var gift: YuletideGift
     @State private var lastDate: Date?
     @State private var tick = 0
+    @State private var notifiedOpen = false
 
     public init(seed: UInt64 = YuletideTuning.defaultSeed, onOpen: (() -> Void)? = nil, @ViewBuilder reveal: () -> Reveal) {
         self.seed = seed
@@ -373,9 +387,11 @@ public struct GiftUnwrap<Reveal: View>: View {
             DragGesture()
                 .onChanged { value in
                     gift.pull(abs(value.translation.width) / 400)
+                    noteOpen()
                 }
                 .onEnded { _ in
                     if gift.phase == .wrapped { open() }
+                    else { noteOpen() }
                 }
         )
         .onTapGesture { open() }
@@ -393,9 +409,15 @@ public struct GiftUnwrap<Reveal: View>: View {
 
     private func open() {
         if gift.beginUntie() {
-            tick += 1
-            onOpen?()
+            noteOpen()
         }
+    }
+
+    private func noteOpen() {
+        guard !notifiedOpen, gift.phase != .wrapped else { return }
+        notifiedOpen = true
+        tick += 1
+        onOpen?()
     }
 
     private func drawGift(_ context: inout GraphicsContext, size: CGSize) {

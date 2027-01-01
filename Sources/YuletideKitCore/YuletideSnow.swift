@@ -76,11 +76,19 @@ public struct YuletideSnowField: Equatable, Sendable {
     public mutating func apply(configuration: YuletideConfiguration, reduceMotion: Bool) {
         let next = configuration.clamped()
         let recount = next.flakeCount() != flakes.count
+        let previousSize = flakeSize
         density = next.snowDensity
         wind = next.wind
         flakeSize = next.flakeSize
         self.reduceMotion = reduceMotion
-        if recount { spawn() }
+        if recount {
+            spawn()
+        } else if previousSize > 0, previousSize != flakeSize {
+            let scale = flakeSize / previousSize
+            for i in flakes.indices {
+                flakes[i].size *= scale
+            }
+        }
     }
 
     public mutating func letItSnow() {

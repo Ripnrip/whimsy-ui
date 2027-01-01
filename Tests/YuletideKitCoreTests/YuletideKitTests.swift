@@ -28,6 +28,16 @@ import Testing
         #expect(field.flakes.count == YuletideConfiguration(snowDensity: 0.8).flakeCount())
     }
 
+    @Test func flakeSizeRescalesExistingParticles() {
+        var field = YuletideSnowField(seed: 8, density: 0.5, flakeSize: 1)
+        let before = field.flakes.map(\.size)
+        field.apply(configuration: YuletideConfiguration(snowDensity: 0.5, flakeSize: 1.6), reduceMotion: false)
+        #expect(field.flakes.count == before.count)
+        for (old, flake) in zip(before, field.flakes) {
+            #expect(abs(flake.size - old * 1.6) < 1e-9)
+        }
+    }
+
     @Test func reduceMotionHoldsTheFlakesStill() {
         var field = YuletideSnowField(seed: 3, reduceMotion: true)
         let start = field.flakes
